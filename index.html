@@ -214,14 +214,14 @@ a.file{text-decoration:none}
   </form>
   <p id="lerr" class="err" role="alert"></p>
  </div>
- <p class="ver">v1.0.0</p>
+ <p class="ver">v1.1.0</p>
 </div>
 
 <div id="app" hidden>
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver">v1.0.0</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver">v1.1.0</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -243,8 +243,8 @@ a.file{text-decoration:none}
 <script>
 {
 /* ================= ตั้งค่า ================= */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.0.0';
+const API_URL = '';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
+const VER = '1.1.0';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -278,7 +278,7 @@ const NAV=[
  {id:'minutes',t:'บันทึกการประชุม',r:['sec'],p:'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z'},
  {id:'review',t:'ผอ. ตรวจ / อนุมัติ',r:['sec','dir'],p:'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11'},
  {id:'follow',t:'ติดตามข้อสั่งการ',r:['sec','dir','unit'],p:'M12 8v4l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z'},
- {id:'submit',t:'เสนอเรื่องเข้าวาระ',r:['sec','unit'],p:'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15h6'},
+ {id:'submit',t:'เสนอเรื่องเข้าวาระ',r:['sec','unit','dir'],p:'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15h6'},
  {id:'setup',t:'ตั้งค่าและผู้ใช้',r:['sec','dir'],p:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'}];
 const TTL=Object.fromEntries(NAV.map(n=>[n.id,n.t]));
 
@@ -410,6 +410,7 @@ V.dash=()=>{const m=S.m;if(!m)return noMeeting();const days=Math.round((pd(m.dat
   5:`รอ ผอ. ตรวจ ถ้าถูกส่งกลับ ให้อ่านความเห็นที่หน้า "ผอ. ตรวจ / อนุมัติ" แก้แล้วส่งใหม่`,
   6:`ดาวน์โหลดไฟล์ Word ส่งเวียนกรรมการ ข้อสั่งการเข้าหน้า "ติดตามข้อสั่งการ" แล้ว และจะขึ้นเป็นวาระที่ 3 ในครั้งถัดไปอัตโนมัติ`};
  return`<div class="hero"><div><p style="margin:0">การประชุมที่เลือก</p><h1>${esc(m.committee)} ครั้งที่ ${esc(m.no)}</h1><p>${thd(m.date)} · ${tt(m.start)} · ${esc(m.place)}</p><p>ปิดรับเรื่องจากหน่วยงาน ${shd(m.deadline)}</p></div><div class="count"><b>${days>=0?days:'–'}</b>${days>=0?'วันก่อนประชุม':'ประชุมแล้ว'}</div></div>
+ ${isDir()&&m.review!=='approved'?`<div class="row"><button class="btn pri" data-act="go" data-to="submit">+ ผอ. เสนอเรื่องเข้าวาระ</button><span class="hint">เข้าวาระทันที ไม่ต้องผ่านการคัดกรอง</span></div>`:''}
  <div class="kpis"><div class="kpi"><b>${curItems().filter(i=>i.st==='agenda').length}</b><span>เรื่องในระเบียบวาระ</span></div><div class="kpi"><b style="color:var(--warn)">${inbox().length}</b><span>เรื่องรอคัดกรอง</span></div><div class="kpi"><b style="color:var(--bad)">${over}</b><span>ข้อสั่งการเกินกำหนด (จาก ${open} เรื่องค้าง)</span></div><div class="kpi"><b style="font-size:22px;padding:6px 0">${stag(RVS[m.review]||'-')}</b><span>สถานะรายงานการประชุม</span></div></div>
  <div class="card"><h3>ขั้นตอนของการประชุมครั้งนี้</h3><div class="steps">${ST.map((t,i)=>`<div class="step ${i+1<cur?'done':i+1===cur?'cur':''}">${i+1}. ${t}</div>`).join('')}</div>
  ${S.role==='sec'?`<div class="tip" style="margin-top:16px"><b>สิ่งที่ต้องทำต่อไป:</b> ${TODO[cur]}</div>`:''}</div>`};
@@ -474,21 +475,23 @@ V.follow=()=>{let fl=S.follows.map(f=>({...f,s:fstat(f)}));
  <div class="chips">${[['all','ทั้งหมด'],['กำลังดำเนินการ','กำลังดำเนินการ'],['เกินกำหนด','เกินกำหนด'],['เสร็จแล้ว','เสร็จแล้ว']].map(([k,t])=>`<button class="chip ${S.ffil===k?'on':''}" data-act="ffil" data-k="${k}">${t} (${cnt(k)})</button>`).join('')}</div>
  <div class="card scroll">${show.length?`<table class="stack"><thead><tr><th>ครั้งที่</th><th>เรื่อง / ข้อสั่งการ</th><th>ผู้รับผิดชอบ</th><th>กำหนดเสร็จ</th><th>สถานะ</th><th>ความคืบหน้า</th></tr></thead><tbody>${show.map(f=>`<tr><td>${esc(f.from)}</td><td><b>${esc(f.topic)}</b><br>${esc(f.task)}</td><td>${esc(f.owner)}</td><td style="white-space:nowrap">${shd(f.due)}</td><td><select data-fl="${f.id}" data-f="status" aria-label="สถานะ">${['กำลังดำเนินการ','เสร็จแล้ว'].map(o=>`<option ${o===f.status?'selected':''}>${o}</option>`).join('')}</select><div style="margin-top:4px">${stag(f.s)}</div></td><td><input data-fl="${f.id}" data-f="upd" value="${esc(f.upd)}" placeholder="อัปเดตความคืบหน้า"></td></tr>`).join('')}</tbody></table>`:`<p class="empty">ไม่มีข้อสั่งการในกลุ่มนี้</p>`}</div>`};
 
-const blankF=()=>({id:'',meetingId:'',by:'',type:'พิจารณา',title:'',bg:'',prob:'',sol:'',req:'',bud:'',min:'10',files:[],newFiles:[],unit:''});
+const blankF=()=>({id:'',meetingId:'',by:'',type:'พิจารณา',title:'',bg:'',prob:'',sol:'',req:'',bud:'',min:'10',files:[],newFiles:[],unit:'',sec:'1'});
 let F=blankF();
-const openMtgs=()=>S.meetings.filter(m=>m.review!=='approved'&&String(m.deadline)>=TODAY);
-const pvHTML=()=>`<p class="hint" style="margin:0">ตัวอย่างที่จะปรากฏในวาระ</p><div class="sech"><span>ระเบียบวาระที่ ${F.type==='ทราบ'?4:5}</span><span>${SEC[F.type==='ทราบ'?4:5]}</span></div>
- <p style="margin:8px 0"><b>${esc(F.title)||'ชื่อเรื่อง'}</b></p><div class="meta">${esc(S.role==='unit'?myUnit():F.unit)||'หน่วยงาน'} · ${esc(F.by)||'ผู้นำเสนอ'} · ${esc(F.min)} นาที</div>
+const openMtgs=()=>S.meetings.filter(m=>m.review!=='approved'&&(S.role==='dir'||String(m.deadline)>=TODAY));
+const isDir=()=>S.role==='dir';
+const psec=()=>isDir()?+F.sec:(F.type==='ทราบ'?4:5);
+const pvHTML=()=>`<p class="hint" style="margin:0">ตัวอย่างที่จะปรากฏในวาระ</p><div class="sech"><span>ระเบียบวาระที่ ${psec()}</span><span>${SEC[psec()]}</span></div>
+ <p style="margin:8px 0"><b>${esc(F.title)||'ชื่อเรื่อง'}</b></p><div class="meta">${esc(isDir()?'ผู้อำนวยการ':S.role==='unit'?myUnit():F.unit)||'หน่วยงาน'} · ${esc(F.by)||'ผู้นำเสนอ'} · ${esc(F.min)} นาที</div>
  <dl class="dl"><dt>ที่มา</dt><dd>${esc(F.bg)||'-'}</dd><dt>ปัญหา</dt><dd>${esc(F.prob)||'-'}</dd><dt>แนวทางแก้ไข</dt><dd>${esc(F.sol)||'-'}</dd>${F.type==='พิจารณา'?`<dt>ขอให้ที่ประชุม</dt><dd>${esc(F.req)||'-'}</dd>`:''}${F.bud?`<dt>งบประมาณ</dt><dd>${esc(F.bud)} บาท</dd>`:''}</dl>
  ${fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))])}`;
-V.submit=()=>{const om=openMtgs();if(!F.meetingId||!om.some(m=>m.id===F.meetingId))F.meetingId=om[0]?.id||'';
- const mine=S.items.filter(x=>S.role==='unit'?x.unit===myUnit():x.submittedBy&&x.st!=='agenda'||x.st==='returned').slice().reverse();
+V.submit=()=>{const om=openMtgs();if(isDir())F.type=String(F.sec)==='5'?'พิจารณา':'ทราบ';if(!F.meetingId||!om.some(m=>m.id===F.meetingId))F.meetingId=om[0]?.id||'';
+ const mine=S.items.filter(x=>isDir()?x.submittedBy===S.user.email:S.role==='unit'?x.unit===myUnit():x.submittedBy&&x.st!=='agenda'||x.st==='returned').slice().reverse();
  const q=(n,t,f,ph,max)=>`<label><span class="qn"><i>${n}</i>${t}<span class="cnt" id="c-${f}">${F[f].length}/${max}</span></span><textarea data-ff="${f}" maxlength="${max}" placeholder="${ph}">${esc(F[f])}</textarea></label>`;
  const cm=om.find(m=>m.id===F.meetingId);
- return`${om.length?`<div class="tip">${F.id?'<b>กำลังแก้ไขเรื่องที่ถูกส่งกลับ</b> · ':''}เขียนให้ครบ 4 ข้อ ที่ประชุมจะตัดสินใจได้ในครั้งเดียว${cm?` · ปิดรับ ${shd(cm.deadline)}`:''}</div>`:`<div class="tip">ขณะนี้ไม่มีการประชุมที่เปิดรับเรื่อง</div>`}
+ return`${om.length?`<div class="tip">${isDir()?`${F.id?'<b>กำลังแก้ไขวาระ</b> · ':''}เรื่องที่ ผอ. เสนอ<b>เข้าวาระทันที</b> ไม่ต้องผ่านการคัดกรอง ส่งเพิ่มหรือแก้ได้จนกว่ารายงานการประชุมจะอนุมัติ — ระบบแจ้งผู้ช่วยเลขาทางอีเมล`:`${F.id?'<b>กำลังแก้ไขเรื่องที่ถูกส่งกลับ</b> · ':''}เขียนให้ครบ 4 ข้อ ที่ประชุมจะตัดสินใจได้ในครั้งเดียว${cm?` · ปิดรับ ${shd(cm.deadline)}`:''}`}</div>`:`<div class="tip">ขณะนี้ไม่มีการประชุมที่เปิดรับเรื่อง</div>`}
  <div class="fgrid"><form id="sf" class="card fcol"><label>เสนอเข้าการประชุม<select data-ff="meetingId" ${F.id?'disabled':''}>${om.map(m=>`<option value="${m.id}" ${m.id===F.meetingId?'selected':''}>${esc(m.committee)} ครั้งที่ ${esc(m.no)} (${shd(m.date)})</option>`).join('')||'<option value="">— ไม่มี —</option>'}</select></label>
- <div class="grid2">${S.role==='unit'?`<label>หน่วยงาน<input value="${esc(myUnit())}" disabled></label>`:`<label>หน่วยงาน<select data-ff="unit"><option value="">เลือกหน่วยงาน</option>${S.units.map(u=>`<option ${u===F.unit?'selected':''}>${esc(u)}</option>`).join('')}</select></label>`}<label>ผู้นำเสนอ<input data-ff="by" value="${esc(F.by)}" placeholder="ชื่อ-ตำแหน่ง"></label></div>
- <div><span class="hint">ประเภทเรื่อง</span><div class="radio"><label><input type="radio" name="tp" data-ff="type" value="พิจารณา" ${F.type==='พิจารณา'?'checked':''}>เพื่อพิจารณา/ขออนุมัติ</label><label><input type="radio" name="tp" data-ff="type" value="ทราบ" ${F.type==='ทราบ'?'checked':''}>เพื่อทราบ</label></div></div>
+ <div class="grid2">${S.role!=='sec'?`<label>หน่วยงาน<input value="${esc(isDir()?'ผู้อำนวยการ':myUnit())}" disabled></label>`:`<label>หน่วยงาน<select data-ff="unit"><option value="">เลือกหน่วยงาน</option>${S.units.map(u=>`<option ${u===F.unit?'selected':''}>${esc(u)}</option>`).join('')}</select></label>`}<label>ผู้นำเสนอ<input data-ff="by" value="${esc(F.by)}" placeholder="ชื่อ-ตำแหน่ง"></label></div>
+ ${isDir()?`<label>จัดเข้าระเบียบวาระที่<select data-ff="sec">${[1,4,5,6].map(n=>`<option value="${n}" ${String(n)===String(F.sec)?'selected':''}>${n} ${SEC[n]}</option>`).join('')}</select></label>`:`<div><span class="hint">ประเภทเรื่อง</span><div class="radio"><label><input type="radio" name="tp" data-ff="type" value="พิจารณา" ${F.type==='พิจารณา'?'checked':''}>เพื่อพิจารณา/ขออนุมัติ</label><label><input type="radio" name="tp" data-ff="type" value="ทราบ" ${F.type==='ทราบ'?'checked':''}>เพื่อทราบ</label></div></div>`}
  <label>ชื่อเรื่อง<input data-ff="title" value="${esc(F.title)}" maxlength="150" placeholder="ขึ้นต้นด้วยคำกริยา เช่น ขออนุมัติ... / รายงาน..."></label>
  ${q(1,'ที่มา / ความเป็นมา','bg','เรื่องนี้เกิดจากอะไร เกี่ยวข้องกับนโยบายหรือมติใด',500)}
  ${q(2,'ปัญหา / ข้อเท็จจริง (ใส่ตัวเลขถ้ามี)','prob','เช่น productivity 138% เกินเกณฑ์ 110%',500)}
@@ -497,9 +500,9 @@ V.submit=()=>{const om=openMtgs();if(!F.meetingId||!om.some(m=>m.id===F.meetingI
  <div class="grid2"><label>งบประมาณที่เกี่ยวข้อง (บาท)<input data-ff="bud" inputmode="numeric" value="${esc(F.bud)}" placeholder="ถ้าไม่มีเว้นว่าง"></label><label>เวลานำเสนอ<select data-ff="min">${['5','10','15','20'].map(v=>`<option ${v===String(F.min)?'selected':''} value="${v}">${v} นาที</option>`).join('')}</select></label></div>
  <label>เอกสารประกอบ (ไม่เกิน ${MAX_MB} MB ต่อไฟล์ — เก็บใน Google Drive)<input type="file" id="ffile" multiple></label>
  <div id="fchips">${fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))],true)}</div>
- <div class="row"><button class="btn pri" id="sfb" ${om.length?'':'disabled'}>${F.id?'ส่งเรื่องที่แก้ไขแล้ว':'ส่งเรื่องเข้าวาระ'}</button>${F.id?`<button type="button" class="btn" data-act="fcancel">ยกเลิกการแก้ไข</button>`:''}</div></form>
+ <div class="row"><button class="btn pri" id="sfb" ${om.length?'':'disabled'}>${isDir()?(F.id?'บันทึกการแก้ไข':'เพิ่มเข้าวาระ'):F.id?'ส่งเรื่องที่แก้ไขแล้ว':'ส่งเรื่องเข้าวาระ'}</button>${F.id?`<button type="button" class="btn" data-act="fcancel">ยกเลิกการแก้ไข</button>`:''}</div></form>
  <div class="pv" id="pv">${pvHTML()}</div></div>
- <div class="card"><h3>เรื่องที่${S.role==='unit'?'หน่วยงานของฉัน':''}เสนอ</h3>${mine.length?`<table class="stack"><thead><tr><th>เรื่อง</th><th>การประชุม</th><th>สถานะ</th><th></th></tr></thead><tbody>${mine.map(x=>`<tr><td>${esc(x.title)}${x.st==='returned'&&x.note?`<div class="note">ต้องแก้: ${esc(x.note)}</div>`:''}</td><td>${esc(x.mtg||mLabelById(x.meetingId))}</td><td>${stag(IST[x.st]||x.st)}</td><td>${x.st!=='agenda'&&(S.role==='unit'||x.st==='returned')?`<button class="btn sm" data-act="fedit" data-id="${x.id}">แก้ไข</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">ยังไม่มีเรื่องที่เสนอ</p>`}</div>`};
+ <div class="card"><h3>เรื่องที่${isDir()?'ผู้อำนวยการ':S.role==='unit'?'หน่วยงานของฉัน':''}เสนอ</h3>${mine.length?`<table class="stack"><thead><tr><th>เรื่อง</th><th>การประชุม</th><th>สถานะ</th><th></th></tr></thead><tbody>${mine.map(x=>`<tr><td>${esc(x.title)}${x.st==='returned'&&x.note?`<div class="note">ต้องแก้: ${esc(x.note)}</div>`:''}</td><td>${esc(x.mtg||mLabelById(x.meetingId))}</td><td>${stag(IST[x.st]||x.st)}</td><td>${(isDir()&&S.meetings.find(m=>m.id===x.meetingId)?.review!=='approved')||x.st!=='agenda'&&(S.role==='unit'||x.st==='returned')?`<button class="btn sm" data-act="fedit" data-id="${x.id}">แก้ไข</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">ยังไม่มีเรื่องที่เสนอ</p>`}</div>`};
 const mLabelById=id=>{const m=S.meetings.find(x=>x.id===id);return m?mLabel(m):''};
 
 V.setup=()=>`<div class="card scroll"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้ใช้ที่เข้าระบบได้ (Gmail)</h3><button class="btn sm pri" data-act="user" data-email="">+ เพิ่มผู้ใช้</button></div>
@@ -598,7 +601,7 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='approve'||a==='return'){const text=$('#cmt').value.trim();if(a==='return'&&!text){toast('กรุณาระบุสิ่งที่ต้องแก้ไข');$('#cmt').focus();return}
   busy(b,async()=>{await api('decideReview',{meetingId:S.m.id,decision:a,item:$('#cmi').value,text});toast(a==='approve'?'อนุมัติรายงานแล้ว ข้อสั่งการเข้าระบบติดตาม':'ส่งกลับให้ผู้ช่วยเลขาแก้ไขแล้ว');await load(S.m.id)})}
  if(a==='ffil'){S.ffil=b.dataset.k;render()}
- if(a==='fedit'&&it){F=Object.assign(blankF(),clone(it),{newFiles:[],min:String(it.min||10)});window.scrollTo(0,0);render()}
+ if(a==='fedit'&&it){F=Object.assign(blankF(),clone(it),{newFiles:[],min:String(it.min||10),sec:String(it.sec||1)});window.scrollTo(0,0);render()}
  if(a==='fcancel'){F=blankF();render()}
  if(a==='rmfile'){const j=+b.dataset.j;if(j<F.files.length)F.files.splice(j,1);else F.newFiles.splice(j-F.files.length,1);$('#fchips').innerHTML=fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))],true);$('#pv').innerHTML=pvHTML()}
  if(a==='user'){const u=S.users.find(x=>x.email===b.dataset.email)||{email:'',name:'',role:'unit',unit:S.units[0]||'',active:'Y'};const ne=!u.email;
@@ -617,19 +620,22 @@ $('#view').addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.ff){F[d.ff]=t.value;const c=$('#c-'+d.ff);if(c)c.textContent=`${t.value.length}/${t.maxLength}`;const p=$('#pv');if(p)p.innerHTML=pvHTML()}});
 $('#view').addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='ffile'){for(const f of t.files){if(f.size>MAX_MB*1048576){toast(f.name+' ใหญ่เกิน '+MAX_MB+' MB');continue}F.newFiles.push(f)}t.value='';$('#fchips').innerHTML=fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))],true);$('#pv').innerHTML=pvHTML()}
- if(d.ff==='type'||d.ff==='meetingId'||d.mem&&d.f==='st'||d.fl&&d.f==='status')render()});
+ if(d.ff==='sec')F.type=F.sec==='5'?'พิจารณา':'ทราบ';
+ if(d.ff==='sec'||d.ff==='type'||d.ff==='meetingId'||d.mem&&d.f==='st'||d.fl&&d.f==='status')render()});
 const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
 $('#view').addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='sf')return;
- const unit=S.role==='unit'?myUnit():F.unit;
+ const unit=isDir()?'ผู้อำนวยการ':S.role==='unit'?myUnit():F.unit;
  if(!F.meetingId){toast('ไม่มีการประชุมที่เปิดรับเรื่อง');return}
- if(!unit||!F.title.trim()||!F.prob.trim()){toast('กรุณาระบุหน่วยงาน ชื่อเรื่อง และปัญหา');return}
- if(F.type==='พิจารณา'&&!F.req.trim()){toast('เรื่องเพื่อพิจารณาต้องระบุสิ่งที่ขอให้ที่ประชุม');return}
+ if(isDir()&&!F.title.trim()){toast('กรุณาระบุชื่อเรื่อง');return}
+ if(!isDir()&&(!unit||!F.title.trim()||!F.prob.trim())){toast('กรุณาระบุหน่วยงาน ชื่อเรื่อง และปัญหา');return}
+ if(!isDir()&&F.type==='พิจารณา'&&!F.req.trim()){toast('เรื่องเพื่อพิจารณาต้องระบุสิ่งที่ขอให้ที่ประชุม');return}
  const btn=$('#sfb');busy(btn,async()=>{const files=[...F.files];let n=0;
   for(const f of F.newFiles){n++;btn.textContent=`กำลังอัปโหลดไฟล์ ${n}/${F.newFiles.length}…`;const j=await api('uploadFile',{meetingId:F.meetingId,unit,name:f.name,mime:f.type,data:await b64(f)});files.push(j.file)}
   btn.textContent='กำลังส่ง…';
   const item={id:F.id,meetingId:F.meetingId,unit,by:F.by,type:F.type,min:+F.min,title:F.title.trim(),bg:F.bg,prob:F.prob,sol:F.sol,req:F.type==='พิจารณา'?F.req:'',bud:F.bud,files};
   if(S.role==='sec')Object.assign(item,{st:'inbox',sec:item.type==='ทราบ'?4:5,ord:99});
-  const j=await api('saveItem',{item});upItem(Object.assign(j.item,{mtg:mLabelById(j.item.meetingId)}));F=blankF();toast('ส่งเรื่องแล้ว เลขาจะตรวจและแจ้งผลทางอีเมล');render()})});
+  if(isDir()){const old=itById(F.id);Object.assign(item,{st:'agenda',sec:+F.sec,type:F.sec==='5'?'พิจารณา':'ทราบ',ord:old&&+old.sec===+F.sec?old.ord:S.items.filter(i=>i.meetingId===F.meetingId&&i.st==='agenda'&&+i.sec===+F.sec).length+1})}
+  const j=await api('saveItem',{item});upItem(Object.assign(j.item,{mtg:mLabelById(j.item.meetingId)}));F=blankF();toast(isDir()?'เพิ่มเข้าวาระแล้ว (แจ้งผู้ช่วยเลขาทางอีเมล)':'ส่งเรื่องแล้ว เลขาจะตรวจและแจ้งผลทางอีเมล');render()})});
 
 /* ================= demo backend ================= */
 const D={users:[
