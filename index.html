@@ -224,7 +224,7 @@ a.file{text-decoration:none}
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver">v1.3.0</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.3.0</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -536,11 +536,12 @@ function render(){
  $('#view').innerHTML=S.loading?`<p class="loading">กำลังโหลดข้อมูล…</p>`:V[v]();
  const p=$('#paper');
  const u=S.user;$('#who').textContent=S.role===u?.role?(u.role==='unit'?u.unit:u.name)+' · '+ROLE[u.role]:(isAdmin()?u.name+' · ดูในมุม ':'มุมมองตัวอย่าง: ')+(S.role==='unit'?myUnit():ROLE[S.role]);
+ $('#sfoot-ver').textContent=`เว็บ v${VER}`+(DEMO?' · โหมดทดลอง':S.apiVer?` · GAS v${S.apiVer}`:'');
  const vu=$('#vunit');if(vu){vu.hidden=S.role!=='unit';vu.innerHTML=S.units.map(x=>`<option ${x===myUnit()?'selected':''}>${esc(x)}</option>`).join('')}
  $('#app').classList.remove('open')}
 async function load(mid){S.loading=!S.items.length&&!S.meetings.length;if(S.loading)render();
  try{const j=await api('load',{meetingId:mid||S.m?.id||'',asRole:S.role,asUnit:S.role==='unit'?myUnit():''});
-  Object.assign(S,{units:j.units||[],committees:j.committees||[],meetings:j.meetings||[],m:j.meeting||null,items:j.items||[],follows:j.follows||[],comments:j.comments||[],users:j.users||[],rootUrl:j.rootUrl||''});
+  S.apiVer=j.version||'';Object.assign(S,{units:j.units||[],committees:j.committees||[],meetings:j.meetings||[],m:j.meeting||null,items:j.items||[],follows:j.follows||[],comments:j.comments||[],users:j.users||[],rootUrl:j.rootUrl||''});
  }catch(e){toast(e.message)}S.loading=false;if(S.user)render()}
 function sess(){const ms=S.exp-Date.now();if(ms<=0){logout(true);return}const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);$('#sess').textContent=`เหลือ ${h} ชม. ${m} นาที`}
 let st;
