@@ -216,14 +216,14 @@ a.file{text-decoration:none}
   </form>
   <p id="lerr" class="err" role="alert"></p>
  </div>
- <p class="ver">v1.1.1</p>
+ <p class="ver">v1.2.0</p>
 </div>
 
 <div id="app" hidden>
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver">v1.1.1</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver">v1.2.0</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -246,7 +246,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.1.1';
+const VER = '1.2.0';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -287,6 +287,7 @@ const TTL=Object.fromEntries(NAV.map(n=>[n.id,n.t]));
 const S={user:null,token:'',exp:0,role:'sec',units:[],committees:[],meetings:[],m:null,items:[],follows:[],comments:[],users:[],rootUrl:'',ffil:'all',loading:true};
 const myUnit=()=>S.user?.role==='unit'?S.user.unit:'งานผู้ป่วยใน';
 const locked=()=>S.m?.review==='approved';
+const isG=x=>!!x.g||x.st==='ผู้เข้าร่วม';
 
 /* ================= API ================= */
 async function api(action,data={}){
@@ -331,11 +332,12 @@ async function saveBlob(name,blob){
 /* ================= เอกสาร (blocks → HTML / DOCX) ================= */
 function minutesBlocks(){
  const m=S.m,B=[],P=(r,o={})=>B.push({k:'p',r:typeof r==='string'?[[r,{}]]:r,o}),T=(rows,o)=>B.push({k:'t',rows,...o});
- const pr=(m.members||[]).filter(x=>x.st==='มา'),ab=(m.members||[]).filter(x=>x.st!=='มา');
+ const mm=m.members||[],pr=mm.filter(x=>!isG(x)&&x.st==='มา'),ab=mm.filter(x=>!isG(x)&&x.st!=='มา'),gs=mm.filter(isG);
  if(m.review!=='approved')P('(ร่าง)',{c:1});
  P([['รายงานการประชุม'+m.committee,{b:1}]],{c:1});P('ครั้งที่ '+m.no,{c:1});P('เมื่อ'+thd(m.date),{c:1});P('ณ '+m.place,{c:1});P('----------------------------------------',{c:1});
  P([['ผู้มาประชุม',{b:1}]],{before:120});T(pr.map((x,i)=>[`${i+1}. ${x.n}`,x.p]),{w:[5000,4072],border:false});
  if(ab.length){P([['ผู้ไม่มาประชุม',{b:1}]],{before:120});T(ab.map((x,i)=>[`${i+1}. ${x.n}`,x.why||x.st]),{w:[5000,4072],border:false})}
+ if(gs.length){P([['ผู้เข้าร่วมประชุม',{b:1}]],{before:120});T(gs.map((x,i)=>[`${i+1}. ${x.n}`,x.p||'']),{w:[5000,4072],border:false})}
  P([['เริ่มประชุมเวลา '+tt(m.start),{b:1}]],{before:120});
  P('เมื่อครบองค์ประชุมแล้ว ประธานกล่าวเปิดการประชุมและดำเนินการประชุมตามระเบียบวาระ ดังนี้',{i:1.25});
  for(let s=1;s<=6;s++){
@@ -442,9 +444,12 @@ const detail=x=>`<dl class="dl"><dt>ที่มา</dt><dd>${esc(x.bg)||'-'}</d
 
 V.minutes=()=>{const m=S.m;if(!m)return noMeeting();const L=locked(),dis=L?'disabled':'';const mem=m.members||[];
  let h=L?`<div class="lock">รายงานนี้อนุมัติแล้ว แก้ไขไม่ได้</div>`:`<div class="tip"><b>วิธีจด:</b> จดสาระสั้น ๆ ว่าใครเสนออะไร แล้วเลือกปุ่มมติ ระบบเติมคำขึ้นต้นให้แล้วพิมพ์ต่อได้ ถ้ามีงานต้องทำต่อ ให้เพิ่ม "ข้อสั่งการ" พร้อมผู้รับผิดชอบและวันที่ — ระบบบันทึกอัตโนมัติ (ดูสถานะมุมขวาบน)</div>`;
- h+=`<div class="card"><h3>เวลาและผู้เข้าประชุม</h3><div class="grid3"><label>เริ่มประชุม<input type="time" data-m="start" value="${esc(m.start)}" ${dis}></label><label>เลิกประชุม<input type="time" data-m="end" value="${esc(m.end)}" ${dis}></label><div><span class="hint">มาประชุม</span><b style="display:block;font-size:28px">${mem.filter(x=>x.st==='มา').length}/${mem.length} คน</b></div></div>
- <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>รายชื่อ/ตำแหน่ง</th><th>ในคณะกรรมการ</th><th>สถานะ</th><th>เหตุผล</th></tr></thead><tbody>${mem.map((x,i)=>`<tr><td>${esc(x.n)}</td><td>${esc(x.p)}</td><td><select data-mem="${i}" data-f="st" ${dis}>${['มา','ลา','ไม่มา','ผู้เข้าร่วม'].map(o=>`<option ${o===x.st?'selected':''}>${o}</option>`).join('')}</select></td><td><input data-mem="${i}" data-f="why" value="${esc(x.why)}" placeholder="เช่น ไปราชการ" ${dis}></td></tr>`).join('')}</tbody></table></div>
- ${L?'':`<button class="link" data-act="addmem">+ เพิ่มผู้เข้าประชุม</button>`}</div>`;
+ const cm=mem.map((x,i)=>({x,i})).filter(o=>!isG(o.x)),gs=mem.map((x,i)=>({x,i})).filter(o=>isG(o.x));
+ h+=`<div class="card"><h3>เวลาและผู้เข้าประชุม</h3><div class="grid3"><label>เริ่มประชุม<input type="time" data-m="start" value="${esc(m.start)}" ${dis}></label><label>เลิกประชุม<input type="time" data-m="end" value="${esc(m.end)}" ${dis}></label><div><span class="hint">กรรมการมาประชุม</span><b style="display:block;font-size:28px">${cm.filter(o=>o.x.st==='มา').length}/${cm.length} คน</b>${gs.length?`<span class="hint">ผู้เข้าร่วมประชุม ${gs.length} คน</span>`:''}</div></div>
+ <h4 style="margin:16px 0 0">กรรมการ</h4>
+ <div class="scroll"><table class="stack"><thead><tr><th>รายชื่อ/ตำแหน่ง</th><th>ในคณะกรรมการ</th><th>สถานะ</th><th>เหตุผล</th></tr></thead><tbody>${cm.map(({x,i})=>`<tr><td>${esc(x.n)}</td><td>${esc(x.p)}</td><td><select data-mem="${i}" data-f="st" ${dis}>${['มา','ลา','ไม่มา'].map(o=>`<option ${o===x.st?'selected':''}>${o}</option>`).join('')}</select></td><td><input data-mem="${i}" data-f="why" value="${esc(x.why)}" placeholder="เช่น ไปราชการ" ${dis}></td></tr>`).join('')}</tbody></table></div>
+ <div class="row" style="justify-content:space-between;margin-top:20px"><h4 style="margin:0">ผู้เข้าร่วมประชุม (ไม่ใช่กรรมการ)</h4>${L?'':`<div class="row"><button class="btn sm" data-act="addguest">+ เพิ่มผู้เข้าร่วมประชุม</button><button class="btn sm ghost" data-act="guestpres">ดึงผู้นำเสนอจากวาระ</button></div>`}</div>
+ ${gs.length?`<div class="scroll"><table class="stack"><thead><tr><th>ชื่อ-สกุล</th><th>ตำแหน่ง / หน่วยงาน</th><th></th></tr></thead><tbody>${gs.map(({x,i})=>`<tr><td><input data-mem="${i}" data-f="n" value="${esc(x.n)}" aria-label="ชื่อ" ${dis}></td><td><input data-mem="${i}" data-f="p" value="${esc(x.p)}" aria-label="ตำแหน่ง" ${dis}></td><td>${L?'':`<button class="btn ghost sm" data-act="delmem" data-j="${i}" aria-label="ลบผู้เข้าร่วม">✕</button>`}</td></tr>`).join('')}</tbody></table></div>`:`<p class="hint">ยังไม่มี — เช่น หัวหน้างานที่มานำเสนอวาระ หรือผู้ได้รับเชิญ</p>`}</div>`;
  const UN=S.units;
  for(let s=1;s<=6;s++){h+=`<div class="sech"><span>ระเบียบวาระที่ ${s}</span><span>${SEC[s]}</span></div>`;
   if(s===3){const fl=prevFollows();h+=fl.length?fl.map((f,i)=>`<div class="mi"><h4>3.${i+1} ${esc(f.topic)}</h4><div class="meta">${esc(f.task)} · ${esc(f.owner)} · กำหนด ${shd(f.due)}</div><div class="grid2"><label>สถานะ<select data-fl="${f.id}" data-f="status" ${dis}>${['กำลังดำเนินการ','เสร็จแล้ว'].map(o=>`<option ${o===f.status?'selected':''}>${o}</option>`).join('')}</select></label><label>ผลการดำเนินงานที่รายงาน<input data-fl="${f.id}" data-f="upd" value="${esc(f.upd)}" ${dis}></label></div></div>`).join(''):`<p class="hint">- ไม่มี -</p>`;continue}
@@ -572,6 +577,7 @@ $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-mact]')
  if(a==='copy'){const t=$('#mtxt').value;try{await navigator.clipboard.writeText(t);toast('คัดลอกข้อความแล้ว')}catch(err){$('#mtxt').select();toast('กด Ctrl+C เพื่อคัดลอก')}}
  if(a==='newmtg'){const g=id=>$('#'+id).value.trim();const o={committee:g('nc'),no:g('nn'),date:g('nd'),start:g('ns'),place:g('np'),deadline:g('ndl'),recorder:S.user.name,recPos:'ผู้ช่วยเลขานุการ',checker:'ผู้อำนวยการโรงพยาบาลร้องกวาง'};
   if(!o.no||!o.date){toast('กรุณาระบุครั้งที่และวันที่');return}const j=await api('saveMeeting',{meeting:o});closeM();toast('สร้างการประชุมแล้ว');location.hash='agenda';await load(j.meeting.id)}
+ if(a==='guests'){const add=$('#mg').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(t=>(t||'').trim());return{n,p:p||'',st:'มา',why:'',g:1}});if(!add.length){toast('กรุณาพิมพ์ชื่ออย่างน้อย 1 คน');return}S.m.members.push(...add);later('m',()=>api('saveMeeting',{meeting:mPayload()}),10);closeM();toast(`เพิ่มผู้เข้าร่วมประชุม ${add.length} คน`);render()}
  if(a==='mem'){const n=$('#mn').value.trim();if(!n)return;S.m.members.push({n,p:$('#mp').value.trim(),st:$('#ms').value,why:''});later('m',()=>api('saveMeeting',{meeting:mPayload()}),10);closeM();render()}
  if(a==='saveuser'){const g=id=>$('#'+id).value;const j=await api('saveUser',{user:{email:g('ue'),name:g('un'),role:g('ur'),unit:g('uu'),active:$('#ua').checked?'Y':''}});S.users=j.users;closeM();toast('บันทึกผู้ใช้แล้ว');render()}
  if(a==='resetpin'){await api('resetPin',{email:b.dataset.email});const u=S.users.find(x=>x.email===b.dataset.email);if(u)u.hasPin=false;closeM();toast('รีเซ็ต PIN แล้ว ผู้ใช้จะตั้ง PIN ใหม่ตอนเข้าระบบครั้งถัดไป');render()}
@@ -587,6 +593,10 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  const unitOpts=`<option value="">-</option><option>ผู้อำนวยการ</option><option>เลขานุการ</option>${S.units.map(u=>`<option>${esc(u)}</option>`).join('')}`;
  if(a==='additem')openM(`<h3>เพิ่มเรื่องในวาระ</h3><label>ระเบียบวาระที่<select id="msec">${[1,2,4,5,6].map(s=>`<option value="${s}">${s} ${SEC[s]}</option>`).join('')}</select></label><label>ชื่อเรื่อง<input id="mt"></label><label>หน่วยงาน<select id="mu">${unitOpts}</select></label><label>ผู้นำเสนอ<input id="mb"></label><div class="row"><button class="btn pri" data-mact="add">เพิ่ม</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
  if(a==='offagenda')openM(`<h3>เรื่องนอกวาระ</h3><label>ชื่อเรื่อง<input id="mt" placeholder="เช่น แจ้งกำหนดการซ้อมแผนอัคคีภัย"></label><label>หน่วยงาน<select id="mu">${unitOpts}</select></label><label>ผู้เสนอ<input id="mb"></label><div class="row"><button class="btn pri" data-mact="off">บันทึก</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
+ if(a==='addguest')openM(`<h3>เพิ่มผู้เข้าร่วมประชุม</h3><p class="hint" style="margin:0">ผู้ที่ไม่ใช่กรรมการ เช่น หัวหน้างานที่มานำเสนอวาระ หรือผู้ได้รับเชิญ — จะแสดงในหัวข้อ "ผู้เข้าร่วมประชุม" ของรายงาน</p><label>บรรทัดละคน: ชื่อ-สกุล | ตำแหน่ง/หน่วยงาน<textarea id="mg" style="min-height:160px" placeholder="นางวิไล ทองดี | หัวหน้างานผู้ป่วยใน\nภก.ธนา มั่นคง | เภสัชกรชำนาญการ"></textarea></label><div class="row"><button class="btn pri" data-mact="guests">เพิ่ม</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
+ if(a==='guestpres'){const have=new Set(S.m.members.map(x=>x.n));let n=0;for(let s2=1;s2<=6;s2++)secItems(s2).forEach(x=>{if(x.by&&!['ผู้อำนวยการ','เลขานุการ','ประธาน'].includes(x.unit)&&!have.has(x.by)){have.add(x.by);S.m.members.push({n:x.by,p:x.unit||'',st:'มา',why:'',g:1});n++}});
+  if(n){later('m',()=>api('saveMeeting',{meeting:mPayload()}),10);render()}toast(n?`เพิ่มผู้นำเสนอ ${n} คน — แก้ชื่อหรือลบได้`:'ไม่มีผู้นำเสนอที่ยังไม่อยู่ในรายชื่อ')}
+ if(a==='delmem'){S.m.members.splice(+b.dataset.j,1);later('m',()=>api('saveMeeting',{meeting:mPayload()}),10);render()}
  if(a==='addmem')openM(`<h3>เพิ่มผู้เข้าประชุม</h3><label>ชื่อ/ตำแหน่ง<input id="mn"></label><label>ในคณะกรรมการ / บทบาท<input id="mp" value="ผู้เข้าร่วมประชุม"></label><label>สถานะ<select id="ms"><option>ผู้เข้าร่วม</option><option>มา</option></select></label><div class="row"><button class="btn pri" data-mact="mem">เพิ่ม</button></div>`);
  if(a==='delitem'&&it){busy(b,async()=>{await api('deleteItem',{id});S.items=S.items.filter(x=>x.id!==id);toast('ลบเรื่องแล้ว');render()})}
  if(a==='up'&&it){const list=secItems(+it.sec),i=list.indexOf(it);if(i>0){const p=list[i-1];list.forEach((x,k)=>x.ord=k+1);[p.ord,it.ord]=[it.ord,p.ord];list.forEach(saveItemLater);render()}}
