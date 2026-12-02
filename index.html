@@ -198,7 +198,8 @@ a.file{text-decoration:none}
    <button class="btn pri wide" id="b1">ส่งรหัส OTP ทางอีเมล</button>
    <div class="demo" id="demoAcc" hidden>บัญชีตัวอย่าง:
     <button type="button" data-em="asst.sec.rk@gmail.com">ผู้ช่วยเลขา</button>
-    <button type="button" data-em="director.rk@gmail.com">ผอ.</button>
+    <button type="button" data-em="pimcha.st@gmail.com">ผอ.</button>
+    <button type="button" data-em="pitch.travel@gmail.com">ผู้ดูแลระบบ</button>
     <button type="button" data-em="ipd.rk@gmail.com">หน่วยงาน</button></div>
   </form>
   <form id="f2" class="fcol" hidden>
@@ -216,14 +217,14 @@ a.file{text-decoration:none}
   </form>
   <p id="lerr" class="err" role="alert"></p>
  </div>
- <p class="ver">v1.2.0</p>
+ <p class="ver">v1.3.0</p>
 </div>
 
 <div id="app" hidden>
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver">v1.2.0</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver">v1.3.0</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -231,7 +232,7 @@ a.file{text-decoration:none}
    <button id="menu" class="ham" aria-label="เปิดเมนู">☰</button>
    <h2 id="ttl"></h2>
    <div class="mpick" id="mpick"></div>
-   <label class="rolesw" id="rolesw" hidden><span>มุมมอง</span><select id="role"><option value="sec">ผู้ช่วยเลขา</option><option value="dir">ผอ.</option><option value="unit">หน่วยงาน</option></select></label>
+   <label class="rolesw" id="rolesw" hidden><span>มุมมอง</span><select id="role"><option value="admin">ผู้ดูแลระบบ (ทุกเมนู)</option><option value="sec">ผู้ช่วยเลขา</option><option value="dir">ผอ.</option><option value="unit">หน่วยงาน</option></select><select id="vunit" hidden aria-label="หน่วยงาน"></select></label>
    <span id="save" class="save"></span>
    <span id="sess" class="sess"></span>
    <button id="out" class="btn ghost sm">ออกจากระบบ</button>
@@ -246,7 +247,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.2.0';
+const VER = '1.3.0';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -268,24 +269,27 @@ const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const SEC=['','เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ','รับรองรายงานการประชุมครั้งที่ผ่านมา','เรื่องสืบเนื่องจากการประชุมครั้งที่ผ่านมา','เรื่องเพื่อทราบ','เรื่องเพื่อพิจารณา','เรื่องอื่น ๆ (นอกวาระ)'];
-const ROLE={sec:'ผู้ช่วยเลขานุการ',dir:'ผู้อำนวยการ',unit:'หน่วยงาน'};
+const ROLE={admin:'ผู้ดูแลระบบ',sec:'ผู้ช่วยเลขานุการ',dir:'ผู้อำนวยการ',unit:'หน่วยงาน'};
 const RES={'รับทราบ':'ที่ประชุมรับทราบ','รับรอง':'ที่ประชุมรับรองรายงานการประชุม โดยไม่มีการแก้ไข','อนุมัติ':'ที่ประชุมพิจารณาแล้ว อนุมัติตามที่เสนอ','อนุมัติในหลักการ':'ที่ประชุมอนุมัติในหลักการ โดยให้','ไม่อนุมัติ':'ที่ประชุมพิจารณาแล้ว ไม่อนุมัติ เนื่องจาก','มอบหมาย':'ที่ประชุมมอบหมายให้'};
 const RVS={draft:'ยังไม่ส่งตรวจ',pending:'รอ ผอ. ตรวจ',returned:'ส่งกลับแก้ไข',approved:'อนุมัติแล้ว'};
 const IST={inbox:'รอคัดกรอง',returned:'ส่งกลับแก้ไข',agenda:'อยู่ในวาระ'};
 const ic=p=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
 const CLIP='M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5';
 const NAV=[
- {id:'dash',t:'ภาพรวม',r:['sec','dir'],p:'M3 3h7v7H3zM14 3h7v4h-7zM14 10h7v11h-7zM3 13h7v8H3z'},
- {id:'agenda',t:'วาระการประชุม',r:['sec','dir'],p:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'},
- {id:'minutes',t:'บันทึกการประชุม',r:['sec'],p:'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z'},
- {id:'review',t:'ผอ. ตรวจ / อนุมัติ',r:['sec','dir'],p:'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11'},
- {id:'follow',t:'ติดตามข้อสั่งการ',r:['sec','dir','unit'],p:'M12 8v4l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z'},
- {id:'submit',t:'เสนอเรื่องเข้าวาระ',r:['sec','unit','dir'],p:'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15h6'},
- {id:'setup',t:'ตั้งค่าและผู้ใช้',r:['sec','dir'],p:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'}];
+ {id:'dash',t:'ภาพรวม',r:['sec','dir','admin'],p:'M3 3h7v7H3zM14 3h7v4h-7zM14 10h7v11h-7zM3 13h7v8H3z'},
+ {id:'agenda',t:'วาระการประชุม',r:['sec','dir','admin'],p:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'},
+ {id:'minutes',t:'บันทึกการประชุม',r:['sec','admin'],p:'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z'},
+ {id:'review',t:'ผอ. ตรวจ / อนุมัติ',r:['sec','dir','admin'],p:'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11'},
+ {id:'follow',t:'ติดตามข้อสั่งการ',r:['sec','dir','unit','admin'],p:'M12 8v4l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z'},
+ {id:'submit',t:'เสนอเรื่องเข้าวาระ',r:['sec','unit','dir','admin'],p:'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15h6'},
+ {id:'setup',t:'ตั้งค่าและผู้ใช้',r:['sec','dir','admin'],p:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'}];
 const TTL=Object.fromEntries(NAV.map(n=>[n.id,n.t]));
 
 const S={user:null,token:'',exp:0,role:'sec',units:[],committees:[],meetings:[],m:null,items:[],follows:[],comments:[],users:[],rootUrl:'',ffil:'all',loading:true};
-const myUnit=()=>S.user?.role==='unit'?S.user.unit:'งานผู้ป่วยใน';
+const myUnit=()=>S.user?.role==='unit'?S.user.unit:(S.viewUnit||S.units[0]||'งานผู้ป่วยใน');
+const isAdmin=()=>S.user?.role==='admin';
+const canSec=()=>S.role==='sec'||S.role==='admin';
+const canDir=()=>S.role==='dir'||S.role==='admin';
 const locked=()=>S.m?.review==='approved';
 const isG=x=>!!x.g||x.st==='ผู้เข้าร่วม';
 
@@ -402,7 +406,7 @@ const fname=t=>`${t} ${mLabel(S.m)}`.replace(/[\\/:*?"<>|]/g,'-')+'.docx';
 
 /* ================= views ================= */
 const V={};
-const noMeeting=()=>`<div class="card empty"><p>ยังไม่มีการประชุมในระบบ</p>${S.role==='sec'?`<button class="btn pri" data-act="newmtg">+ สร้างการประชุมใหม่</button>`:''}</div>`;
+const noMeeting=()=>`<div class="card empty"><p>ยังไม่มีการประชุมในระบบ</p>${canSec()?`<button class="btn pri" data-act="newmtg">+ สร้างการประชุมใหม่</button>`:''}</div>`;
 
 V.dash=()=>{const m=S.m;if(!m)return noMeeting();const days=Math.round((pd(m.date)-pd(TODAY))/864e5),cur=step();
  const over=S.follows.filter(f=>fstat(f)==='เกินกำหนด').length,open=S.follows.filter(f=>fstat(f)!=='เสร็จแล้ว').length;
@@ -417,10 +421,10 @@ V.dash=()=>{const m=S.m;if(!m)return noMeeting();const days=Math.round((pd(m.dat
  ${isDir()&&m.review!=='approved'?`<div class="row"><button class="btn pri" data-act="go" data-to="submit">+ ผอ. เสนอเรื่องเข้าวาระ</button><span class="hint">เข้าวาระทันที ไม่ต้องผ่านการคัดกรอง</span></div>`:''}
  <div class="kpis"><div class="kpi"><b>${curItems().filter(i=>i.st==='agenda').length}</b><span>เรื่องในระเบียบวาระ</span></div><div class="kpi"><b style="color:var(--warn)">${inbox().length}</b><span>เรื่องรอคัดกรอง</span></div><div class="kpi"><b style="color:var(--bad)">${over}</b><span>ข้อสั่งการเกินกำหนด (จาก ${open} เรื่องค้าง)</span></div><div class="kpi"><b style="font-size:22px;padding:6px 0">${stag(RVS[m.review]||'-')}</b><span>สถานะรายงานการประชุม</span></div></div>
  <div class="card"><h3>ขั้นตอนของการประชุมครั้งนี้</h3><div class="steps">${ST.map((t,i)=>`<div class="step ${i+1<cur?'done':i+1===cur?'cur':''}">${i+1}. ${t}</div>`).join('')}</div>
- ${S.role==='sec'?`<div class="tip" style="margin-top:16px"><b>สิ่งที่ต้องทำต่อไป:</b> ${TODO[cur]}</div>`:''}</div>`};
+ ${canSec()?`<div class="tip" style="margin-top:16px"><b>สิ่งที่ต้องทำต่อไป:</b> ${TODO[cur]}</div>`:''}</div>`};
 
-V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=S.role==='sec'&&!locked(),dis=ed?'':'disabled',box=inbox();
- let h=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ข้อมูลการประชุม</h3>${S.role==='sec'?`<button class="btn sm" data-act="newmtg">+ สร้างการประชุมใหม่</button>`:''}</div><div class="grid3">
+V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=canSec()&&!locked(),dis=ed?'':'disabled',box=inbox();
+ let h=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ข้อมูลการประชุม</h3>${canSec()?`<button class="btn sm" data-act="newmtg">+ สร้างการประชุมใหม่</button>`:''}</div><div class="grid3">
  <label>คณะกรรมการ<input value="${esc(m.committee)}" disabled></label>
  <label>ครั้งที่<input data-m="no" value="${esc(m.no)}" ${dis}></label>
  <label>วันที่ประชุม<input type="date" data-m="date" value="${esc(m.date)}" ${dis}></label>
@@ -428,7 +432,7 @@ V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=S.role==='sec'&&!loc
  <label>สถานที่<input data-m="place" value="${esc(m.place)}" ${dis}></label>
  <label>ปิดรับเรื่องจากหน่วยงาน<input type="date" data-m="deadline" value="${esc(m.deadline)}" ${dis}></label></div>
  <p class="hint" style="margin:10px 0 0">${/^https/.test(m.folderUrl||'')?`<a href="${esc(m.folderUrl)}" target="_blank" rel="noopener">เปิดโฟลเดอร์ Google Drive ของการประชุมนี้</a> — `:''}ไฟล์ที่หน่วยงานแนบจะถูกเก็บในโฟลเดอร์นี้อัตโนมัติ</p></div>`;
- if(S.role==='sec')h+=`<div class="card inbox"><h3>กล่องรอคัดกรอง (${box.length})</h3>${box.length?box.map(x=>`<div class="it"><div class="num">ใหม่</div><div><b>${esc(x.title)}</b><div class="meta">${esc(x.unit)} · ${esc(x.by)} · เพื่อ${esc(x.type)} · ส่งเมื่อ ${esc(String(x.submittedAt).slice(0,10)?shd(x.submittedAt):'')}</div>${fileChips(x.files)}
+ if(canSec())h+=`<div class="card inbox"><h3>กล่องรอคัดกรอง (${box.length})</h3>${box.length?box.map(x=>`<div class="it"><div class="num">ใหม่</div><div><b>${esc(x.title)}</b><div class="meta">${esc(x.unit)} · ${esc(x.by)} · เพื่อ${esc(x.type)} · ส่งเมื่อ ${esc(String(x.submittedAt).slice(0,10)?shd(x.submittedAt):'')}</div>${fileChips(x.files)}
   <details><summary>ดูรายละเอียดที่เสนอ</summary>${detail(x)}</details></div>
   <div class="row act"><button class="btn pri sm" data-act="accept" data-id="${x.id}">รับเข้าวาระ</button><button class="btn sm bad" data-act="reject" data-id="${x.id}">ส่งกลับแก้ไข</button></div></div>`).join(''):`<p class="empty">ไม่มีเรื่องรอคัดกรอง</p>`}</div>`;
  h+=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ระเบียบวาระการประชุม</h3>${ed?`<button class="btn sm" data-act="additem">+ เพิ่มเรื่อง</button>`:''}</div>`;
@@ -438,7 +442,7 @@ V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=S.role==='sec'&&!loc
    ${x.bg||x.prob?`<details><summary>รายละเอียดที่หน่วยงานเสนอ</summary>${detail(x)}</details>`:''}</div>
    <div class="act row">${ed?`${i?`<button class="btn ghost sm" data-act="up" data-id="${x.id}" aria-label="เลื่อนขึ้น">▲</button>`:''}<button class="btn ghost sm" data-act="delitem" data-id="${x.id}">ลบ</button>`:''}</div></div>`).join(''):`<p class="hint">- ${s===6?'บันทึกเพิ่มได้ระหว่างประชุม':'ไม่มี'} -</p>`}
   h+=`</div>`}
- h+=`<div class="row" style="margin-top:16px">${S.role==='sec'?`<button class="btn pri" data-act="send">ส่ง Agenda ให้กรรมการ</button>`:''}<button class="btn" data-act="dlagenda">ดาวน์โหลด Agenda (Word)</button>${m.sent==='Y'?`<span class="tag ok">ส่ง Agenda แล้ว</span>`:''}</div></div>`;
+ h+=`<div class="row" style="margin-top:16px">${canSec()?`<button class="btn pri" data-act="send">ส่ง Agenda ให้กรรมการ</button>`:''}<button class="btn" data-act="dlagenda">ดาวน์โหลด Agenda (Word)</button>${m.sent==='Y'?`<span class="tag ok">ส่ง Agenda แล้ว</span>`:''}</div></div>`;
  return h};
 const detail=x=>`<dl class="dl"><dt>ที่มา</dt><dd>${esc(x.bg)||'-'}</dd><dt>ปัญหา</dt><dd>${esc(x.prob)||'-'}</dd><dt>แนวทางแก้ไข</dt><dd>${esc(x.sol)||'-'}</dd><dt>ขอให้ที่ประชุม</dt><dd>${esc(x.req)||'-'}</dd>${x.bud?`<dt>งบประมาณ</dt><dd>${esc(x.bud)} บาท</dd>`:''}</dl>`;
 
@@ -463,7 +467,7 @@ V.minutes=()=>{const m=S.m;if(!m)return noMeeting();const L=locked(),dis=L?'disa
  h+=`<div class="card row" style="justify-content:space-between"><span>${stag(RVS[m.review])}</span><div class="row"><button class="btn" data-act="go" data-to="review">ดูตัวอย่างรายงาน</button><button class="btn pri" data-act="toreview" ${L||m.review==='pending'?'disabled':''}>${m.review==='returned'?'แก้แล้ว ส่งให้ ผอ. ตรวจอีกครั้ง':'ส่งให้ ผอ. ตรวจ'}</button></div></div>`;
  return h};
 
-V.review=()=>{const m=S.m;if(!m)return noMeeting();const dir=S.role==='dir',ap=m.review==='approved';
+V.review=()=>{const m=S.m;if(!m)return noMeeting();const dir=canDir(),ap=m.review==='approved';
  const its=[];for(let s=1;s<=6;s++)if(s!==3)secItems(s).forEach((x,i)=>its.push(`${s}.${i+1} ${x.title}`));
  const miss=curItems().filter(x=>x.st==='agenda'&&!x.res).length;
  return`<div class="rv"><div class="paper" id="paper">${ap?`<div class="stamp">อนุมัติ<small>${esc(thn(shd(m.approvedAt)))}</small></div>`:''}${blocksHTML(minutesBlocks())}</div>
@@ -473,6 +477,7 @@ V.review=()=>{const m=S.m;if(!m)return noMeeting();const dir=S.role==='dir',ap=m
  ${dir&&(m.review==='draft'||m.review==='returned')?`<div class="tip">รายงานยังไม่ถูกส่งมาให้ตรวจ — ผู้ช่วยเลขากด "ส่งให้ ผอ. ตรวจ" ที่หน้าบันทึกการประชุม</div>`:''}
  ${!dir&&m.review==='returned'?`<button class="btn pri wide" data-act="go" data-to="minutes">ไปแก้ไขที่หน้าบันทึกการประชุม</button>`:''}
  ${S.comments.length?`<div class="card"><h3>ความเห็นที่ผ่านมา</h3><div class="fcol">${S.comments.map(n=>`<div class="cm"><b>${esc(n.item)}</b> — ${esc(n.text)}<br><span class="hint">${esc(n.by)} · ${esc(n.at)}</span></div>`).join('')}</div></div>`:''}
+ ${isAdmin()&&ap?`<div class="card"><h3>ผู้ดูแลระบบ</h3><button class="btn bad wide" data-act="reopen">ปลดล็อกรายงานเพื่อแก้ไข</button><p class="hint" style="margin:8px 0 0">สถานะกลับเป็น "ยังไม่ส่งตรวจ" ต้องให้ ผอ. อนุมัติใหม่</p></div>`:''}
  <div class="card"><h3>ไฟล์รายงาน</h3><button class="btn ${ap?'pri':''} wide" data-act="dlmin">ดาวน์โหลด Word (.docx)</button><p class="hint" style="margin:8px 0 0">${ap?'ฉบับอนุมัติแล้ว':'ก่อนอนุมัติจะได้ฉบับ (ร่าง)'} · TH SarabunIT๙ 16 pt · ตัวเลขไทย · ระยะขอบตามระเบียบงานสารบรรณ · ตัดคำภาษาไทยเต็มบรรทัด ไม่มีขีดเส้นแดงใต้คำ</p></div></div></div>`};
 
 V.follow=()=>{let fl=S.follows.map(f=>({...f,s:fstat(f)}));
@@ -497,7 +502,7 @@ V.submit=()=>{const om=openMtgs();if(isDir())F.type=String(F.sec)==='5'?'พิ�
  const cm=om.find(m=>m.id===F.meetingId);
  return`${om.length?`<div class="tip">${isDir()?`${F.id?'<b>กำลังแก้ไขวาระ</b> · ':''}เรื่องที่ ผอ. เสนอ<b>เข้าวาระทันที</b> ไม่ต้องผ่านการคัดกรอง ส่งเพิ่มหรือแก้ได้จนกว่ารายงานการประชุมจะอนุมัติ — ระบบแจ้งผู้ช่วยเลขาทางอีเมล`:`${F.id?'<b>กำลังแก้ไขเรื่องที่ถูกส่งกลับ</b> · ':''}เขียนให้ครบ 4 ข้อ ที่ประชุมจะตัดสินใจได้ในครั้งเดียว${cm?` · ปิดรับ ${shd(cm.deadline)}`:''}`}</div>`:`<div class="tip">ขณะนี้ไม่มีการประชุมที่เปิดรับเรื่อง</div>`}
  <div class="fgrid"><form id="sf" class="card fcol"><label>เสนอเข้าการประชุม<select data-ff="meetingId" ${F.id?'disabled':''}>${om.map(m=>`<option value="${m.id}" ${m.id===F.meetingId?'selected':''}>${esc(m.committee)} ครั้งที่ ${esc(m.no)} (${shd(m.date)})</option>`).join('')||'<option value="">— ไม่มี —</option>'}</select></label>
- <div class="grid2">${S.role!=='sec'?`<label>หน่วยงาน<input value="${esc(isDir()?'ผู้อำนวยการ':myUnit())}" disabled></label>`:`<label>หน่วยงาน<select data-ff="unit"><option value="">เลือกหน่วยงาน</option>${S.units.map(u=>`<option ${u===F.unit?'selected':''}>${esc(u)}</option>`).join('')}</select></label>`}<label>ผู้นำเสนอ<input data-ff="by" value="${esc(F.by)}" placeholder="ชื่อ-ตำแหน่ง"></label></div>
+ <div class="grid2">${!canSec()?`<label>หน่วยงาน<input value="${esc(isDir()?'ผู้อำนวยการ':myUnit())}" disabled></label>`:`<label>หน่วยงาน<select data-ff="unit"><option value="">เลือกหน่วยงาน</option>${S.units.map(u=>`<option ${u===F.unit?'selected':''}>${esc(u)}</option>`).join('')}</select></label>`}<label>ผู้นำเสนอ<input data-ff="by" value="${esc(F.by)}" placeholder="ชื่อ-ตำแหน่ง"></label></div>
  ${isDir()?`<label>จัดเข้าระเบียบวาระที่<select data-ff="sec">${[1,4,5,6].map(n=>`<option value="${n}" ${String(n)===String(F.sec)?'selected':''}>${n} ${SEC[n]}</option>`).join('')}</select></label>`:`<div><span class="hint">ประเภทเรื่อง</span><div class="radio"><label><input type="radio" name="tp" data-ff="type" value="พิจารณา" ${F.type==='พิจารณา'?'checked':''}>เพื่อพิจารณา/ขออนุมัติ</label><label><input type="radio" name="tp" data-ff="type" value="ทราบ" ${F.type==='ทราบ'?'checked':''}>เพื่อทราบ</label></div></div>`}
  <label>ชื่อเรื่อง<input data-ff="title" value="${esc(F.title)}" maxlength="150" placeholder="ขึ้นต้นด้วยคำกริยา เช่น ขออนุมัติ... / รายงาน..."></label>
  ${q(1,'ที่มา / ความเป็นมา','bg','เรื่องนี้เกิดจากอะไร เกี่ยวข้องกับนโยบายหรือมติใด',5000)}
@@ -512,10 +517,11 @@ V.submit=()=>{const om=openMtgs();if(isDir())F.type=String(F.sec)==='5'?'พิ�
  <div class="card"><h3>เรื่องที่${isDir()?'ผู้อำนวยการ':S.role==='unit'?'หน่วยงานของฉัน':''}เสนอ</h3>${mine.length?`<table class="stack"><thead><tr><th>เรื่อง</th><th>การประชุม</th><th>สถานะ</th><th></th></tr></thead><tbody>${mine.map(x=>`<tr><td>${esc(x.title)}${x.st==='returned'&&x.note?`<div class="note">ต้องแก้: ${esc(x.note)}</div>`:''}</td><td>${esc(x.mtg||mLabelById(x.meetingId))}</td><td>${stag(IST[x.st]||x.st)}</td><td>${(isDir()&&S.meetings.find(m=>m.id===x.meetingId)?.review!=='approved')||x.st!=='agenda'&&(S.role==='unit'||x.st==='returned')?`<button class="btn sm" data-act="fedit" data-id="${x.id}">แก้ไข</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">ยังไม่มีเรื่องที่เสนอ</p>`}</div>`};
 const mLabelById=id=>{const m=S.meetings.find(x=>x.id===id);return m?mLabel(m):''};
 
-V.setup=()=>`<div class="card scroll"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้ใช้ที่เข้าระบบได้ (Gmail)</h3><button class="btn sm pri" data-act="user" data-email="">+ เพิ่มผู้ใช้</button></div>
+V.setup=()=>`${isAdmin()?`<div class="tip"><b>ผู้ดูแลระบบ:</b> เห็นทุกเมนู แก้ไขได้ทุกส่วน และสลับดูหน้าจอในมุมผู้ช่วยเลขา ผอ. หรือหน่วยงานได้ที่ช่อง "มุมมอง" ด้านบน</div>`:''}<div class="card scroll"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้ใช้ที่เข้าระบบได้ (Gmail)</h3><button class="btn sm pri" data-act="user" data-email="">+ เพิ่มผู้ใช้</button></div>
  <table class="stack"><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>บทบาท</th><th>หน่วยงาน</th><th>สถานะ</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td>${ROLE[u.role]||esc(u.role)}</td><td>${esc(u.unit)}</td><td>${u.active==='Y'?(u.hasPin?stag('ใช้งาน'):stag('รอตั้ง PIN')):stag('ปิดใช้งาน')}</td><td><button class="btn sm" data-act="user" data-email="${esc(u.email)}">แก้ไข</button></td></tr>`).join('')}</tbody></table></div>
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">คณะกรรมการและรายชื่อกรรมการ</h3><button class="btn sm" data-act="com" data-i="-1">+ เพิ่มคณะกรรมการ</button></div>
  ${S.committees.map((c,i)=>`<div class="it"><div class="num">${esc(c.short||'-')}</div><div><b>${esc(c.name)}</b><div class="meta">กรรมการ ${(c.members||[]).length} คน — ใช้เป็นรายชื่อเริ่มต้นเมื่อสร้างการประชุมใหม่</div></div><div class="act"><button class="btn sm" data-act="com" data-i="${i}">แก้ไข</button></div></div>`).join('')}</div>
+ <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">หน่วยงาน (${S.units.length})</h3><button class="btn sm" data-act="units">แก้ไขรายชื่อหน่วยงาน</button></div><p class="hint" style="margin:0">${S.units.map(esc).join(' · ')}</p></div>
  <div class="grid2"><div class="card"><h3>ความปลอดภัยการเข้าระบบ</h3><dl class="dl"><dt>OTP</dt><dd>6 หลัก ส่งทาง Gmail อายุ 5 นาที</dd><dt>PIN</dt><dd>6 หลัก ตั้งเองครั้งแรก เก็บแบบเข้ารหัส</dd><dt>อายุการใช้งาน</dt><dd>8 ชั่วโมง แล้วต้องเข้าใหม่</dd><dt>ล็อกบัญชี</dt><dd>ใส่ผิด 5 ครั้ง ล็อก 15 นาที</dd><dt>ลืม PIN</dt><dd>กด "แก้ไข" ที่ผู้ใช้ แล้ว "รีเซ็ต PIN"</dd></dl></div>
  <div class="card"><h3>ที่เก็บข้อมูล</h3><p style="margin:0">ข้อมูลอยู่ใน Google Sheet ไฟล์แนบอยู่ใน Google Drive แยกโฟลเดอร์ตามคณะกรรมการและครั้งที่ประชุม</p>${/^https/.test(S.rootUrl)?`<p><a href="${esc(S.rootUrl)}" target="_blank" rel="noopener">เปิดโฟลเดอร์หลักใน Drive</a></p>`:''}<p class="hint">ระบบเวอร์ชัน ${VER}${DEMO?' · โหมดทดลอง':''}</p></div></div>`;
 
@@ -524,20 +530,21 @@ const allowed=()=>NAV.filter(n=>n.r.includes(S.role));
 function render(){
  let v=location.hash.slice(1);if(!allowed().some(n=>n.id===v))v=allowed()[0].id;
  const nb=inbox().length;
- $('#nav').innerHTML=allowed().map(n=>`<a href="#${n.id}" class="${n.id===v?'on':''}">${ic(n.p)}${n.t}${n.id==='agenda'&&nb&&S.role==='sec'?`<span class="badge">${nb}</span>`:''}${n.id==='review'&&S.m?.review==='pending'&&S.role==='dir'?`<span class="badge">1</span>`:''}</a>`).join('');
+ $('#nav').innerHTML=allowed().map(n=>`<a href="#${n.id}" class="${n.id===v?'on':''}">${ic(n.p)}${n.t}${n.id==='agenda'&&nb&&canSec()?`<span class="badge">${nb}</span>`:''}${n.id==='review'&&S.m?.review==='pending'&&S.role==='dir'?`<span class="badge">1</span>`:''}</a>`).join('');
  $('#ttl').textContent=TTL[v];
  $('#mpick').innerHTML=S.role!=='unit'&&S.meetings.length&&!['setup','follow'].includes(v)?`<select id="msel" aria-label="เลือกการประชุม">${S.meetings.map(m=>`<option value="${m.id}" ${m.id===S.m?.id?'selected':''}>${esc(mLabel(m))} · ${shd(m.date)}</option>`).join('')}</select>`:'';
  $('#view').innerHTML=S.loading?`<p class="loading">กำลังโหลดข้อมูล…</p>`:V[v]();
  const p=$('#paper');
- const u=S.user;$('#who').textContent=S.role===u?.role?(u.role==='unit'?u.unit:u.name)+' · '+ROLE[u.role]:'มุมมองตัวอย่าง: '+(S.role==='unit'?myUnit():ROLE[S.role]);
+ const u=S.user;$('#who').textContent=S.role===u?.role?(u.role==='unit'?u.unit:u.name)+' · '+ROLE[u.role]:(isAdmin()?u.name+' · ดูในมุม ':'มุมมองตัวอย่าง: ')+(S.role==='unit'?myUnit():ROLE[S.role]);
+ const vu=$('#vunit');if(vu){vu.hidden=S.role!=='unit';vu.innerHTML=S.units.map(x=>`<option ${x===myUnit()?'selected':''}>${esc(x)}</option>`).join('')}
  $('#app').classList.remove('open')}
 async function load(mid){S.loading=!S.items.length&&!S.meetings.length;if(S.loading)render();
- try{const j=await api('load',{meetingId:mid||S.m?.id||'',asRole:S.role});
+ try{const j=await api('load',{meetingId:mid||S.m?.id||'',asRole:S.role,asUnit:S.role==='unit'?myUnit():''});
   Object.assign(S,{units:j.units||[],committees:j.committees||[],meetings:j.meetings||[],m:j.meeting||null,items:j.items||[],follows:j.follows||[],comments:j.comments||[],users:j.users||[],rootUrl:j.rootUrl||''});
  }catch(e){toast(e.message)}S.loading=false;if(S.user)render()}
 function sess(){const ms=S.exp-Date.now();if(ms<=0){logout(true);return}const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);$('#sess').textContent=`เหลือ ${h} ชม. ${m} นาที`}
 let st;
-function enter(){$('#login').hidden=true;$('#app').hidden=false;$('#rolesw').hidden=!DEMO;$('#role').value=S.role;sess();clearInterval(st);st=setInterval(sess,30000);if(!location.hash)location.hash=allowed()[0].id;render()}
+function enter(){$('#login').hidden=true;$('#app').hidden=false;$('#rolesw').hidden=!(DEMO||isAdmin());$('#role').querySelector('[value=admin]').hidden=!isAdmin();$('#role').value=S.role;sess();clearInterval(st);st=setInterval(sess,30000);if(!location.hash)location.hash=allowed()[0].id;render()}
 function logout(expired){if(S.token&&!expired)api('logout').catch(()=>{});clearInterval(st);try{localStorage.removeItem('rkmeet')}catch(e){}
  Object.assign(S,{user:null,token:'',items:[],meetings:[],m:null});$('#app').hidden=true;$('#login').hidden=false;$('#f2').hidden=true;$('#f1').hidden=false;$('#otp').value='';$('#pin').value='';$('#lerr').textContent=expired?'หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบใหม่':''}
 
@@ -556,6 +563,7 @@ $('#out').addEventListener('click',()=>logout(false));
 $('#menu').addEventListener('click',()=>$('#app').classList.add('open'));
 $('#scrim').addEventListener('click',()=>$('#app').classList.remove('open'));
 $('#role').addEventListener('change',e=>{S.role=e.target.value;F=blankF();load()});
+$('#vunit').addEventListener('change',e=>{S.viewUnit=e.target.value;F=blankF();load()});
 $('#mpick').addEventListener('change',e=>{if(e.target.id==='msel')flush().then(()=>load(e.target.value))});
 window.addEventListener('hashchange',()=>{if(S.user)render()});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-act=close]'))closeM()});
@@ -579,6 +587,7 @@ $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-mact]')
   if(!o.no||!o.date){toast('กรุณาระบุครั้งที่และวันที่');return}const j=await api('saveMeeting',{meeting:o});closeM();toast('สร้างการประชุมแล้ว');location.hash='agenda';await load(j.meeting.id)}
  if(a==='guests'){const add=$('#mg').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(t=>(t||'').trim());return{n,p:p||'',st:'มา',why:'',g:1}});if(!add.length){toast('กรุณาพิมพ์ชื่ออย่างน้อย 1 คน');return}S.m.members.push(...add);later('m',()=>api('saveMeeting',{meeting:mPayload()}),10);closeM();toast(`เพิ่มผู้เข้าร่วมประชุม ${add.length} คน`);render()}
  if(a==='mem'){const n=$('#mn').value.trim();if(!n)return;S.m.members.push({n,p:$('#mp').value.trim(),st:$('#ms').value,why:''});later('m',()=>api('saveMeeting',{meeting:mPayload()}),10);closeM();render()}
+ if(a==='saveunits'){const list=[...new Set($('#ul').value.split('\n').map(x=>x.trim()).filter(Boolean))];if(!list.length){toast('ต้องมีอย่างน้อย 1 หน่วยงาน');return}const j=await api('saveUnits',{units:list});S.units=j.units;closeM();toast('บันทึกรายชื่อหน่วยงานแล้ว');render()}
  if(a==='saveuser'){const g=id=>$('#'+id).value;const j=await api('saveUser',{user:{email:g('ue'),name:g('un'),role:g('ur'),unit:g('uu'),active:$('#ua').checked?'Y':''}});S.users=j.users;closeM();toast('บันทึกผู้ใช้แล้ว');render()}
  if(a==='resetpin'){await api('resetPin',{email:b.dataset.email});const u=S.users.find(x=>x.email===b.dataset.email);if(u)u.hasPin=false;closeM();toast('รีเซ็ต PIN แล้ว ผู้ใช้จะตั้ง PIN ใหม่ตอนเข้าระบบครั้งถัดไป');render()}
  if(a==='savecom'){const mem=$('#cmm').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(s=>(s||'').trim());return{n,p:p||'กรรมการ'}});
@@ -613,11 +622,13 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='approve'||a==='return'){const text=$('#cmt').value.trim();if(a==='return'&&!text){toast('กรุณาระบุสิ่งที่ต้องแก้ไข');$('#cmt').focus();return}
   busy(b,async()=>{await api('decideReview',{meetingId:S.m.id,decision:a,item:$('#cmi').value,text});toast(a==='approve'?'อนุมัติรายงานแล้ว ข้อสั่งการเข้าระบบติดตาม':'ส่งกลับให้ผู้ช่วยเลขาแก้ไขแล้ว');await load(S.m.id)})}
  if(a==='ffil'){S.ffil=b.dataset.k;render()}
+ if(a==='units')openM(`<h3>รายชื่อหน่วยงาน</h3><label>บรรทัดละหน่วยงาน<textarea id="ul" style="min-height:300px">${esc(S.units.join('\n'))}</textarea></label><p class="hint" style="margin:0">ใช้ในฟอร์มเสนอเรื่อง ผู้รับผิดชอบข้อสั่งการ และบัญชีผู้ใช้ — การเปลี่ยนชื่อไม่แก้ข้อมูลเก่าที่บันทึกไว้แล้ว</p><div class="row"><button class="btn pri" data-mact="saveunits">บันทึก</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
+ if(a==='reopen')busy(b,async()=>{await api('reopenMeeting',{meetingId:S.m.id});toast('ปลดล็อกรายงานแล้ว');await load(S.m.id)});
  if(a==='fedit'&&it){F=Object.assign(blankF(),clone(it),{newFiles:[],min:String(it.min||10),sec:String(it.sec||1)});window.scrollTo(0,0);render()}
  if(a==='fcancel'){F=blankF();render()}
  if(a==='rmfile'){const j=+b.dataset.j;if(j<F.files.length)F.files.splice(j,1);else F.newFiles.splice(j-F.files.length,1);$('#fchips').innerHTML=fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))],true);$('#pv').innerHTML=pvHTML()}
  if(a==='user'){const u=S.users.find(x=>x.email===b.dataset.email)||{email:'',name:'',role:'unit',unit:S.units[0]||'',active:'Y'};const ne=!u.email;
-  openM(`<h3>${ne?'เพิ่มผู้ใช้':'แก้ไขผู้ใช้'}</h3><label>อีเมล (Gmail)<input id="ue" type="email" value="${esc(u.email)}" ${ne?'':'readonly'}></label><label>ชื่อ-สกุล<input id="un" value="${esc(u.name)}"></label><div class="grid2"><label>บทบาท<select id="ur">${Object.entries(ROLE).filter(([k])=>k!=='dir'||S.role==='dir').map(([k,t])=>`<option value="${k}" ${k===u.role?'selected':''}>${t}</option>`).join('')}</select></label><label>หน่วยงาน<select id="uu"><option>ผู้บริหาร</option>${S.units.map(x=>`<option ${x===u.unit?'selected':''}>${esc(x)}</option>`).join('')}</select></label></div><label style="display:flex;gap:8px;align-items:center"><input id="ua" type="checkbox" style="width:auto;min-height:0" ${u.active==='Y'?'checked':''}>เปิดใช้งาน</label><div class="row"><button class="btn pri" data-mact="saveuser">บันทึก</button>${ne?'':`<button class="btn bad" data-mact="resetpin" data-email="${esc(u.email)}">รีเซ็ต PIN</button>`}<button class="btn" data-act="close">ยกเลิก</button></div>`)}
+  openM(`<h3>${ne?'เพิ่มผู้ใช้':'แก้ไขผู้ใช้'}</h3><label>อีเมล (Gmail)<input id="ue" type="email" value="${esc(u.email)}" ${ne?'':'readonly'}></label><label>ชื่อ-สกุล<input id="un" value="${esc(u.name)}"></label><div class="grid2"><label>บทบาท<select id="ur">${Object.entries(ROLE).filter(([k])=>k==='admin'?isAdmin()||u.role==='admin':k==='dir'?(isAdmin()||S.user.role==='dir'||u.role==='dir'):true).map(([k,t])=>`<option value="${k}" ${k===u.role?'selected':''}>${t}</option>`).join('')}</select></label><label>หน่วยงาน<select id="uu"><option>ผู้บริหาร</option>${S.units.map(x=>`<option ${x===u.unit?'selected':''}>${esc(x)}</option>`).join('')}</select></label></div><label style="display:flex;gap:8px;align-items:center"><input id="ua" type="checkbox" style="width:auto;min-height:0" ${u.active==='Y'?'checked':''}>เปิดใช้งาน</label><div class="row"><button class="btn pri" data-mact="saveuser">บันทึก</button>${ne?'':`<button class="btn bad" data-mact="resetpin" data-email="${esc(u.email)}">รีเซ็ต PIN</button>`}<button class="btn" data-act="close">ยกเลิก</button></div>`)}
  if(a==='com'){const c=S.committees[+b.dataset.i]||{name:'',short:'',members:[]};
   openM(`<h3>คณะกรรมการ</h3><label>ชื่อคณะกรรมการ<input id="cn" value="${esc(c.name)}" ${c.name?'readonly':''}></label><label>ชื่อย่อ<input id="cs" value="${esc(c.short)}" placeholder="เช่น กกบ"></label><label>รายชื่อกรรมการ (บรรทัดละคน: ชื่อหรือตำแหน่ง | บทบาทในคณะ)<textarea id="cmm" style="min-height:220px" placeholder="ผู้อำนวยการโรงพยาบาลร้องกวาง | ประธานกรรมการ">${esc((c.members||[]).map(m=>m.n+' | '+m.p).join('\n'))}</textarea></label><div class="row"><button class="btn pri" data-mact="savecom">บันทึก</button><button class="btn" data-act="close">ยกเลิก</button></div>`)}
 });
@@ -645,13 +656,14 @@ $('#view').addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='sf
   for(const f of F.newFiles){n++;btn.textContent=`กำลังอัปโหลดไฟล์ ${n}/${F.newFiles.length}…`;const j=await api('uploadFile',{meetingId:F.meetingId,unit,name:f.name,mime:f.type,data:await b64(f)});files.push(j.file)}
   btn.textContent='กำลังส่ง…';
   const item={id:F.id,meetingId:F.meetingId,unit,by:F.by,type:F.type,min:+F.min,title:F.title.trim(),bg:F.bg,prob:F.prob,sol:F.sol,req:F.type==='พิจารณา'?F.req:'',bud:F.bud,files};
-  if(S.role==='sec')Object.assign(item,{st:'inbox',sec:item.type==='ทราบ'?4:5,ord:99});
+  if(canSec()||(isAdmin()&&S.role==='unit'))Object.assign(item,{st:'inbox',sec:item.type==='ทราบ'?4:5,ord:99});
   if(isDir()){const old=itById(F.id);Object.assign(item,{st:'agenda',sec:+F.sec,type:F.sec==='5'?'พิจารณา':'ทราบ',ord:old&&+old.sec===+F.sec?old.ord:S.items.filter(i=>i.meetingId===F.meetingId&&i.st==='agenda'&&+i.sec===+F.sec).length+1})}
   const j=await api('saveItem',{item});upItem(Object.assign(j.item,{mtg:mLabelById(j.item.meetingId)}));F=blankF();toast(isDir()?'เพิ่มเข้าวาระแล้ว (แจ้งผู้ช่วยเลขาทางอีเมล)':'ส่งเรื่องแล้ว เลขาจะตรวจและแจ้งผลทางอีเมล');render()})});
 
 /* ================= demo backend ================= */
 const D={users:[
-  {email:'director.rk@gmail.com',name:'ผู้อำนวยการโรงพยาบาลร้องกวาง',role:'dir',unit:'ผู้บริหาร',active:'Y',hasPin:true},
+  {email:'pitch.travel@gmail.com',name:'ผู้ดูแลระบบ',role:'admin',unit:'ผู้บริหาร',active:'Y',hasPin:true},
+  {email:'pimcha.st@gmail.com',name:'ผู้อำนวยการโรงพยาบาลร้องกวาง',role:'dir',unit:'ผู้บริหาร',active:'Y',hasPin:true},
   {email:'asst.sec.rk@gmail.com',name:'นางสาวพิมพ์ชนก ศรีสุข',role:'sec',unit:'งานบริหารทั่วไป',active:'Y',hasPin:true},
   {email:'ipd.rk@gmail.com',name:'นางวิไล ทองดี',role:'unit',unit:'งานผู้ป่วยใน',active:'Y',hasPin:true},
   {email:'pharm.rk@gmail.com',name:'ภก.ธนา มั่นคง',role:'unit',unit:'กลุ่มงานเภสัชกรรม',active:'Y',hasPin:false}],
@@ -697,6 +709,8 @@ function demoH(a,d){const mt=id=>D.meetings.find(x=>x.id===id);
   if(d.decision==='approve'){D.items.filter(i=>i.meetingId===m.id&&i.st==='agenda').forEach(i=>(i.acts||[]).forEach(ac=>{if(ac.task&&!ac.pushed){ac.pushed=1;D.follows.push({id:nid(),committee:m.committee,from:m.no,meetingId:m.id,itemId:i.id,topic:i.title,task:ac.task,owner:ac.owner||'-',due:ac.due||'',status:'กำลังดำเนินการ',upd:'',updatedAt:TODAY})}}));m.review='approved';m.approvedAt=TODAY;m.approvedBy=S.user.name}else m.review='returned';return{}}
  case 'saveUser':{const u=D.users.find(x=>x.email===d.user.email);if(u)Object.assign(u,d.user);else D.users.push({...d.user,hasPin:false});return{users:D.users}}
  case 'resetPin':return{};
+ case 'saveUnits':D.units=d.units;return{units:D.units};
+ case 'reopenMeeting':{const m=mt(d.meetingId);m.review='draft';m.approvedAt='';m.approvedBy='';return{}}
  case 'saveCommittee':{const c=D.committees.find(x=>x.name===d.committee.name);if(c)Object.assign(c,d.committee);else D.committees.push(d.committee);return{committees:D.committees}}
  }return{}}
 
