@@ -222,14 +222,14 @@ a.file{text-decoration:none}
   </form>
   <p id="lerr" class="err" role="alert"></p>
  </div>
- <p class="ver">v1.6.0</p>
+ <p class="ver">v1.7.0</p>
 </div>
 
 <div id="app" hidden>
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.6.0</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.7.0</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -247,12 +247,13 @@ a.file{text-decoration:none}
 </div>
 <div id="toast" role="status"></div>
 <div id="modal" hidden><div class="mbox" id="mbody"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.6.0';
+const VER = '1.7.0';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -412,9 +413,41 @@ async function makeDocx(B){
  const body=B.map(b=>b.k==='p'?xp(b.r,b.o):xt(b)).join('');
  z.file('word/document.xml',`${H}<w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${cm(2.5)}" w:right="${cm(2)}" w:bottom="${cm(2)}" w:left="${cm(3)}" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`);
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
-function printPDF(title,B){
+function thaiDigits(el){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())n.nodeValue=thn(n.nodeValue)}
+function agendaHTML(){
+ const m=S.m,dl=f=>/^https:\/\//.test(f.url||'')?`<a href="${esc(f.url)}">Download</a>`:'';
+ let rows='',tot=0;
+ for(let s=1;s<=6;s++){
+  const it=s===3?prevFollows().map(f=>({t:f.topic,u:f.owner,files:[],min:0})):secItems(s).map(x=>({t:x.title,u:x.unit,files:x.files||[],min:+x.min||5}));
+  const hp=!it.length?(s===1?'ประธาน':s===2?'เลขานุการ':''):'';
+  rows+=`<tr class="sh"><td class="n">${s}</td><td><b>${esc(SEC[s])}</b>${!it.length&&s>2?' <span class="mn">- ไม่มี -</span>':''}</td><td class="d"></td><td class="u">${hp}</td></tr>`;
+  it.forEach((x,i)=>{tot+=x.min;rows+=`<tr><td></td><td class="t">${s}.${i+1} ${esc(x.t)}${x.min?` <span class="mn">(${x.min} นาที)</span>`:''}</td><td class="d">${x.files.map(dl).filter(Boolean).join('<br>')}</td><td class="u">${esc(x.u||'')}</td></tr>`})}
+ const tm=m.end?`${String(m.start).replace(':','.')} – ${tt(m.end)}`:tt(m.start);
+ let qr='';try{if(window.qrcode&&/^https:\/\//.test(m.folderUrl||'')){const q=qrcode(0,'M');q.addData(m.folderUrl);q.make();qr=q.createSvgTag(4,0)}}catch(e){}
+ const th=tot>=60?Math.floor(tot/60)+' ชั่วโมง'+(tot%60?' '+tot%60+' นาที':''):tot+' นาที';
+ return`<div class="frame"><p class="agno">Agenda ${esc(m.no)}</p><p class="c b">ระเบียบวาระการประชุม</p><p class="c b">${esc(m.committee)} ครั้งที่ ${esc(m.no)}</p><p class="c b">${thd(m.date)} เวลา ${tm}</p><p class="c b">ณ ${esc(m.place)}</p>
+ <table class="agt"><colgroup><col style="width:8%"><col style="width:56%"><col style="width:11%"><col style="width:25%"></colgroup><thead><tr><th>วาระที่</th><th>เรื่อง</th><th>เอกสาร</th><th>ผู้เสนอ</th></tr></thead><tbody>${rows}</tbody></table>
+ <p class="tot">รวมเวลานำเสนอประมาณ ${th} (ไม่รวมวาระที่ 3)</p>
+ ${qr?`<div class="qr"><p>QR Code เอกสารประกอบการประชุม</p>${qr}<p class="mn"><a href="${esc(m.folderUrl)}">เปิดโฟลเดอร์เอกสารทั้งหมด</a></p></div>`:/^https:\/\//.test(m.folderUrl||'')?`<p><a href="${esc(m.folderUrl)}">เปิดโฟลเดอร์เอกสารทั้งหมด</a></p>`:''}</div>`}
+function printHTML(title,html){
  const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วกดอีกครั้ง');return}
- w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>@page{size:A4;margin:2.5cm 2cm 2cm 3cm}body{font-family:Sarabun,"TH SarabunIT๙",sans-serif;font-size:14pt;line-height:1.5;color:#000;margin:0}p{margin:0;padding-left:calc(var(--i,0)*1cm)}.c{text-align:center}a{color:#1d4ed8;text-decoration:underline}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:2pt 4pt;text-align:left;vertical-align:top}.ppl td{border:0}.pb{break-before:page}.bar{position:sticky;top:0;background:#fff8e6;padding:10px;font-size:12pt;text-align:center;border-bottom:1px solid #e5d3a1}@media print{.bar{display:none}}@media screen{body{max-width:21cm;margin:0 auto;padding:0 1.5cm 2cm}.bar{margin:0 -1.5cm 16px}}</style></head><body><div class="bar">เลือกปลายทาง <b>"บันทึกเป็น PDF" (Save as PDF)</b> แล้วกดบันทึก — ลิงก์เอกสารในไฟล์ PDF กดเปิดได้ <button onclick="print()">พิมพ์ / บันทึก PDF</button></div>${blocksHTML(B)}<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),400))<\/script></body></html>`);
+ const d=document.createElement('div');d.innerHTML=html;thaiDigits(d);
+ w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>
+@page{size:A4;margin:1.5cm 1.5cm 1.5cm 2cm}
+body{font-family:Sarabun,"TH SarabunIT๙",sans-serif;font-size:12pt;line-height:1.4;color:#000;margin:0}
+p{margin:0}.c{text-align:center}.b{font-weight:700}
+.frame{border:3px double #8a6d1d;padding:14pt 16pt}
+.agno{text-align:center;color:#2b5ca8;font-size:13pt;margin-bottom:4pt}
+a{color:#1d4ed8;text-decoration:underline}
+.agt{width:100%;border-collapse:collapse;margin-top:10pt;table-layout:fixed}.agt th{white-space:nowrap}
+.agt th{border:1px solid #000;background:#f1f1f1;padding:3pt 4pt;text-align:center}
+.agt td{border:1px solid #000;padding:2pt 5pt;vertical-align:top}
+.agt td.n{text-align:center;font-weight:700}.agt td.d{text-align:center}.agt td.u{text-align:center}
+.agt td.t{padding-left:16pt}.agt tr{break-inside:avoid}.mn{color:#444;font-size:11pt}
+.tot{margin-top:8pt;text-align:right}.qr{margin-top:12pt;break-inside:avoid}.qr svg{width:3.2cm;height:3.2cm;display:block;margin:4pt 0}
+.bar{position:sticky;top:0;background:#fff8e6;padding:10px;font-size:12pt;text-align:center;border-bottom:1px solid #e5d3a1}
+@media print{.bar{display:none}}@media screen{body{max-width:21cm;margin:0 auto;padding:0 1cm 2cm}.bar{margin:0 -1cm 16px}}
+</style></head><body><div class="bar">เลือกปลายทาง <b>"บันทึกเป็น PDF" (Save as PDF)</b> แล้วกดบันทึก — ลิงก์ Download ในไฟล์ PDF กดเปิดได้ <button onclick="print()">พิมพ์ / บันทึก PDF</button></div>${d.innerHTML}<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),400))<\/script></body></html>`);
  w.document.close()}
 const fname=t=>`${t} ${mLabel(S.m)}`.replace(/[\\/:*?"<>|]/g,'-')+'.docx';
 
@@ -633,7 +666,7 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='send')busy(b,async()=>{await flush();const j=await api('sendAgenda',{meetingId:S.m.id});S.m.sent='Y';const m=S.m;
   const txt=`เรียน ${m.committee.replace(/\s*\(.*\)/,'')}\nขอเชิญประชุม ครั้งที่ ${m.no}\n${thd(m.date)} เวลา ${tt(m.start)}\nณ ${m.place}\n\nระเบียบวาระและเอกสารประกอบ (Google Drive):\n${j.folderUrl||''}\n\nขอให้ท่านศึกษาเอกสารล่วงหน้า หากไม่สามารถเข้าร่วมประชุมได้ โปรดแจ้งเลขานุการ`;
   openM(`<h3>ข้อความแจ้งเวียน Agenda</h3><p class="hint" style="margin:0">คัดลอกไปส่งในกลุ่ม LINE หรืออีเมลกรรมการ พร้อมแนบไฟล์ Agenda (Word)</p><textarea id="mtxt" style="min-height:240px">${esc(txt)}</textarea><div class="row"><button class="btn pri" data-mact="copy">คัดลอกข้อความ</button><button class="btn" data-act="close">ปิด</button></div>`);render()});
- if(a==='pdfagenda')printPDF(fname('ระเบียบวาระการประชุม').replace(/\.docx$/,''),agendaBlocks());
+ if(a==='pdfagenda')printHTML('Agenda '+mLabel(S.m).replace(/[\\/:*?"<>|]/g,'-'),agendaHTML());
  if(a==='dlagenda')busy(b,async()=>saveBlob(fname('ระเบียบวาระการประชุม'),await makeDocx(agendaBlocks())));
  if(a==='dlmin')busy(b,async()=>saveBlob(fname('รายงานการประชุม'+(S.m.review==='approved'?'':' (ร่าง)')),await makeDocx(minutesBlocks())));
  if(a==='res'&&it){it.rt=b.dataset.k;it.res=RES[b.dataset.k];saveItemLater(it);render();const t=document.querySelector(`textarea[data-it="${id}"][data-f="res"]`);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
