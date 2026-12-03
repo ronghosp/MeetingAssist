@@ -222,14 +222,14 @@ a.file{text-decoration:none}
   </form>
   <p id="lerr" class="err" role="alert"></p>
  </div>
- <p class="ver">v1.5.1</p>
+ <p class="ver">v1.6.0</p>
 </div>
 
 <div id="app" hidden>
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.5.1</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.6.0</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -252,7 +252,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.5.1';
+const VER = '1.6.0';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -381,12 +381,12 @@ function agendaBlocks(){
  for(let s=1;s<=6;s++){P([[`ระเบียบวาระที่ ${s} ${SEC[s]}`,{b:1}]],{before:160});
   if(s===3){const fl=prevFollows();if(!fl.length)P('- ไม่มี -',{i:1.25});fl.forEach((f,i)=>P(`3.${i+1} ${f.topic} – ${f.owner}`,{i:1.25}));continue}
   const it=secItems(s);if(!it.length)P(s===6?'- ถ้ามี -':'- ไม่มี -',{i:1.25});
-  it.forEach((x,i)=>{P(`${s}.${i+1} ${x.title}${s>3&&x.unit?' ('+x.unit+')':''}`,{i:1.25});P(`${x.by?'ผู้นำเสนอ: '+x.by+'  ':''}เวลานำเสนอ ${+x.min||5} นาที`,{i:2});if((x.files||[]).length)P('เอกสารประกอบ: '+x.files.map(f=>f.name).join(', '),{i:2})})}
+  it.forEach((x,i)=>{P(`${s}.${i+1} ${x.title}${s>3&&x.unit?' ('+x.unit+')':''}`,{i:1.25});P(`${x.by?'ผู้นำเสนอ: '+x.by+'  ':''}เวลานำเสนอ ${+x.min||5} นาที`,{i:2});if((x.files||[]).length)P([['เอกสารประกอบ: ',{}],...x.files.flatMap((f,k)=>[...(k?[[', ',{}]]:[]),[f.name,{href:f.url}]])],{i:2})})}
  {const tot=curItems().filter(x=>x.st==='agenda').reduce((a,x)=>a+(+x.min||5),0);P(`รวมเวลานำเสนอประมาณ ${tot>=60?Math.floor(tot/60)+' ชั่วโมง '+(tot%60?tot%60+' นาที':''):tot+' นาที'} (ไม่รวมวาระที่ ๓)`,{before:240})}
- if(m.folderUrl&&/^https/.test(m.folderUrl))P('ดาวน์โหลดเอกสารประกอบทั้งหมด: '+m.folderUrl,{before:120});
+ if(m.folderUrl&&/^https/.test(m.folderUrl))P([['ดาวน์โหลดเอกสารประกอบทั้งหมด: ',{}],['เปิดโฟลเดอร์ Google Drive',{href:m.folderUrl,alt:m.folderUrl}]],{before:120});
  return B}
 function blocksHTML(B){
- const rh=r=>r.map(([t,o])=>{let s=esc(thn(t)).replace(/\n/g,'<br>');if(o.b)s=`<b>${s}</b>`;if(o.u)s=`<u>${s}</u>`;return s}).join('');
+ const rh=r=>r.map(([t,o])=>{let s=esc(thn(t)).replace(/\n/g,'<br>');if(o.b)s=`<b>${s}</b>`;if(o.u)s=`<u>${s}</u>`;if(o.href&&/^https:\/\//.test(o.href))s=`<a href="${esc(o.href)}" target="_blank" rel="noopener">${s}</a>`;return s}).join('');
  return B.map(b=>b.k==='p'?`<p class="${b.o.c?'c':''}${b.o.pb?' pb':''}" style="--i:${b.o.i||0};${b.o.before?`margin-top:${b.o.before/20}pt`:''}">${rh(b.r)||'&nbsp;'}</p>`
   :`<table class="${b.border?'':'ppl'}">${b.rows.map((r,i)=>`<tr>${r.map(c=>b.head&&!i?`<th>${esc(thn(c))}</th>`:`<td>${esc(thn(c)).replace(/\n/g,'<br>')}</td>`).join('')}</tr>`).join('')}</table>`).join('')}
 /* DOCX: Thai line breaking ด้วย zero-width space + ปิดตรวจคำสะกด */
@@ -396,7 +396,7 @@ const THR=/[฀-๿]/;
 function zw(t){if(!SEG)return t;let o='',prev='';for(const {segment:g} of SEG.segment(t)){if(prev&&THR.test(prev.slice(-1))&&THR.test(g[0]))o+='​';o+=g;prev=g}return o}
 const X=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cm=x=>Math.round(x*567);
-function xr(t,o={}){return String(t).split('\n').map((ln,i)=>`${i?'<w:r><w:br/></w:r>':''}<w:r><w:rPr>${o.b?'<w:b/><w:bCs/>':''}${o.u?'<w:u w:val="single"/>':''}</w:rPr><w:t xml:space="preserve">${X(zw(thn(ln)))}</w:t></w:r>`).join('')}
+function xr(t,o={}){if(o.alt)t=o.alt;return String(t).split('\n').map((ln,i)=>`${i?'<w:r><w:br/></w:r>':''}<w:r><w:rPr>${o.b?'<w:b/><w:bCs/>':''}${o.u?'<w:u w:val="single"/>':''}</w:rPr><w:t xml:space="preserve">${X(zw(thn(ln)))}</w:t></w:r>`).join('')}
 function xp(r,o={}){return`<w:p><w:pPr>${o.pb?'<w:pageBreakBefore/>':''}<w:spacing w:before="${o.before||0}" w:after="0" w:line="240" w:lineRule="auto"/>${o.i?`<w:ind w:left="${cm(o.i)}"/>`:''}<w:jc w:val="${o.c?'center':'left'}"/></w:pPr>${r.map(([t,op])=>xr(t,op)).join('')}</w:p>`}
 function xt(b){const bd=b.border?`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`:'';
  return`<w:tbl><w:tblPr><w:tblW w:w="${b.w.reduce((a,c)=>a+c,0)}" w:type="dxa"/>${bd}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${b.w.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${b.rows.map((r,ri)=>`<w:tr>${b.head&&!ri?'<w:trPr><w:tblHeader/></w:trPr>':''}${r.map((c,ci)=>`<w:tc><w:tcPr><w:tcW w:w="${b.w[ci]}" w:type="dxa"/></w:tcPr>${xp([[c,{b:b.head&&!ri}]],{c:b.head&&!ri})}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl><w:p/>`}
@@ -412,6 +412,10 @@ async function makeDocx(B){
  const body=B.map(b=>b.k==='p'?xp(b.r,b.o):xt(b)).join('');
  z.file('word/document.xml',`${H}<w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${cm(2.5)}" w:right="${cm(2)}" w:bottom="${cm(2)}" w:left="${cm(3)}" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`);
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+function printPDF(title,B){
+ const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วกดอีกครั้ง');return}
+ w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>@page{size:A4;margin:2.5cm 2cm 2cm 3cm}body{font-family:Sarabun,"TH SarabunIT๙",sans-serif;font-size:14pt;line-height:1.5;color:#000;margin:0}p{margin:0;padding-left:calc(var(--i,0)*1cm)}.c{text-align:center}a{color:#1d4ed8;text-decoration:underline}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:2pt 4pt;text-align:left;vertical-align:top}.ppl td{border:0}.pb{break-before:page}.bar{position:sticky;top:0;background:#fff8e6;padding:10px;font-size:12pt;text-align:center;border-bottom:1px solid #e5d3a1}@media print{.bar{display:none}}@media screen{body{max-width:21cm;margin:0 auto;padding:0 1.5cm 2cm}.bar{margin:0 -1.5cm 16px}}</style></head><body><div class="bar">เลือกปลายทาง <b>"บันทึกเป็น PDF" (Save as PDF)</b> แล้วกดบันทึก — ลิงก์เอกสารในไฟล์ PDF กดเปิดได้ <button onclick="print()">พิมพ์ / บันทึก PDF</button></div>${blocksHTML(B)}<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),400))<\/script></body></html>`);
+ w.document.close()}
 const fname=t=>`${t} ${mLabel(S.m)}`.replace(/[\\/:*?"<>|]/g,'-')+'.docx';
 
 /* ================= views ================= */
@@ -452,7 +456,7 @@ V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=canSec()&&!locked(),
    ${x.bg||x.prob?`<details><summary>รายละเอียดที่หน่วยงานเสนอ</summary>${detail(x)}</details>`:''}</div>
    <div class="act row">${ed?`${i?`<button class="btn ghost sm" data-act="up" data-id="${x.id}" aria-label="เลื่อนขึ้น">▲</button>`:''}<button class="btn ghost sm" data-act="delitem" data-id="${x.id}">ลบ</button>`:''}</div></div>`).join(''):`<p class="hint">- ${s===6?'บันทึกเพิ่มได้ระหว่างประชุม':'ไม่มี'} -</p>`}
   h+=`</div>`}
- h+=`<div class="row" style="margin-top:16px">${canSec()?`<button class="btn pri" data-act="send">ส่ง Agenda ให้กรรมการ</button>`:''}<button class="btn" data-act="dlagenda">ดาวน์โหลด Agenda (Word)</button>${m.sent==='Y'?`<span class="tag ok">ส่ง Agenda แล้ว</span>`:''}</div></div>`;
+ h+=`<div class="row" style="margin-top:16px">${canSec()?`<button class="btn pri" data-act="send">ส่ง Agenda ให้กรรมการ</button>`:''}<button class="btn" data-act="pdfagenda">ดาวน์โหลด Agenda (PDF พร้อมลิงก์)</button><button class="btn ghost sm" data-act="dlagenda">Word</button>${m.sent==='Y'?`<span class="tag ok">ส่ง Agenda แล้ว</span>`:''}</div></div>`;
  return h};
 const detail=x=>`<dl class="dl"><dt>ที่มา</dt><dd>${esc(x.bg)||'-'}</dd><dt>ปัญหา</dt><dd>${esc(x.prob)||'-'}</dd><dt>แนวทางแก้ไข</dt><dd>${esc(x.sol)||'-'}</dd><dt>ขอให้ที่ประชุม</dt><dd>${esc(x.req)||'-'}</dd>${x.bud?`<dt>งบประมาณ</dt><dd>${esc(x.bud)} บาท</dd>`:''}</dl>`;
 
@@ -629,6 +633,7 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='send')busy(b,async()=>{await flush();const j=await api('sendAgenda',{meetingId:S.m.id});S.m.sent='Y';const m=S.m;
   const txt=`เรียน ${m.committee.replace(/\s*\(.*\)/,'')}\nขอเชิญประชุม ครั้งที่ ${m.no}\n${thd(m.date)} เวลา ${tt(m.start)}\nณ ${m.place}\n\nระเบียบวาระและเอกสารประกอบ (Google Drive):\n${j.folderUrl||''}\n\nขอให้ท่านศึกษาเอกสารล่วงหน้า หากไม่สามารถเข้าร่วมประชุมได้ โปรดแจ้งเลขานุการ`;
   openM(`<h3>ข้อความแจ้งเวียน Agenda</h3><p class="hint" style="margin:0">คัดลอกไปส่งในกลุ่ม LINE หรืออีเมลกรรมการ พร้อมแนบไฟล์ Agenda (Word)</p><textarea id="mtxt" style="min-height:240px">${esc(txt)}</textarea><div class="row"><button class="btn pri" data-mact="copy">คัดลอกข้อความ</button><button class="btn" data-act="close">ปิด</button></div>`);render()});
+ if(a==='pdfagenda')printPDF(fname('ระเบียบวาระการประชุม').replace(/\.docx$/,''),agendaBlocks());
  if(a==='dlagenda')busy(b,async()=>saveBlob(fname('ระเบียบวาระการประชุม'),await makeDocx(agendaBlocks())));
  if(a==='dlmin')busy(b,async()=>saveBlob(fname('รายงานการประชุม'+(S.m.review==='approved'?'':' (ร่าง)')),await makeDocx(minutesBlocks())));
  if(a==='res'&&it){it.rt=b.dataset.k;it.res=RES[b.dataset.k];saveItemLater(it);render();const t=document.querySelector(`textarea[data-it="${id}"][data-f="res"]`);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
