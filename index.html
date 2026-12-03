@@ -217,14 +217,14 @@ a.file{text-decoration:none}
   </form>
   <p id="lerr" class="err" role="alert"></p>
  </div>
- <p class="ver">v1.4.0</p>
+ <p class="ver">v1.4.1</p>
 </div>
 
 <div id="app" hidden>
  <aside id="side">
   <div class="brand"><div class="seal sm">RK</div><div><b>ผู้ช่วยการประชุม</b><small>รพ.ร้องกวาง</small></div></div>
   <nav id="nav"></nav>
-  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.4.0</span></div>
+  <div class="sfoot"><span id="who"></span><span class="ver" id="sfoot-ver">v1.4.1</span></div>
  </aside>
  <div id="scrim"></div>
  <main>
@@ -247,7 +247,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.4.0';
+const VER = '1.4.1';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -507,8 +507,8 @@ V.submit=()=>{const om=openMtgs();if(isDir())F.type=String(F.sec)==='5'?'พิ�
  ${isDir()?`<label>จัดเข้าระเบียบวาระที่<select data-ff="sec">${[1,4,5,6].map(n=>`<option value="${n}" ${String(n)===String(F.sec)?'selected':''}>${n} ${SEC[n]}</option>`).join('')}</select></label>`:`<div><span class="hint">ประเภทเรื่อง</span><div class="radio"><label><input type="radio" name="tp" data-ff="type" value="พิจารณา" ${F.type==='พิจารณา'?'checked':''}>เพื่อพิจารณา/ขออนุมัติ</label><label><input type="radio" name="tp" data-ff="type" value="ทราบ" ${F.type==='ทราบ'?'checked':''}>เพื่อทราบ</label></div></div>`}
  <label>ชื่อเรื่อง<input data-ff="title" value="${esc(F.title)}" maxlength="150" placeholder="ขึ้นต้นด้วยคำกริยา เช่น ขออนุมัติ... / รายงาน..."></label>
  ${q(1,'ที่มา / ความเป็นมา','bg','เรื่องนี้เกิดจากอะไร เกี่ยวข้องกับนโยบายหรือมติใด',5000)}
- ${q(2,'ปัญหา / ข้อเท็จจริง (ใส่ตัวเลขถ้ามี)','prob','เช่น productivity 138% เกินเกณฑ์ 110%',5000)}
- ${q(3,'แนวทางแก้ไข / ทางเลือก','sol','เสนอ 1–2 ทางเลือก พร้อมข้อดีข้อเสียสั้น ๆ',5000)}
+ ${q(2,F.type==='พิจารณา'?'ปัญหา / ข้อเท็จจริง (ใส่ตัวเลขถ้ามี)':'ปัญหา / ข้อเท็จจริง (ถ้ามี)','prob','เช่น productivity 138% เกินเกณฑ์ 110%',5000)}
+ ${q(3,F.type==='พิจารณา'?'แนวทางแก้ไข / ทางเลือก':'แนวทางแก้ไข / ทางเลือก (ถ้ามี)','sol','เสนอ 1–2 ทางเลือก พร้อมข้อดีข้อเสียสั้น ๆ',5000)}
  ${F.type==='พิจารณา'?q(4,'สิ่งที่ขอให้ที่ประชุมพิจารณา','req','เช่น อนุมัติทางเลือกที่ 1 ระยะเวลา 3 เดือน',5000):''}
  <div class="grid2"><label>งบประมาณที่เกี่ยวข้อง (บาท)<input data-ff="bud" inputmode="numeric" value="${esc(F.bud)}" placeholder="ถ้าไม่มีเว้นว่าง"></label><label>เวลานำเสนอ<select data-ff="min">${['5','10','15','20'].map(v=>`<option ${v===String(F.min)?'selected':''} value="${v}">${v} นาที</option>`).join('')}</select></label></div>
  <label>เอกสารประกอบ (ไม่เกิน ${MAX_MB} MB ต่อไฟล์ — เก็บใน Google Drive)<input type="file" id="ffile" multiple></label>
@@ -666,7 +666,8 @@ $('#view').addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='sf
  const unit=isDir()?'ผู้อำนวยการ':S.role==='unit'?myUnit():F.unit;
  if(!F.meetingId){toast('ไม่มีการประชุมที่เปิดรับเรื่อง');return}
  if(isDir()&&!F.title.trim()){toast('กรุณาระบุชื่อเรื่อง');return}
- if(!isDir()&&(!unit||!F.title.trim()||!F.prob.trim())){toast('กรุณาระบุหน่วยงาน ชื่อเรื่อง และปัญหา');return}
+ if(!isDir()&&(!unit||!F.title.trim())){toast('กรุณาระบุหน่วยงานและชื่อเรื่อง');return}
+ if(!isDir()&&F.type==='พิจารณา'&&!F.prob.trim()){toast('เรื่องเพื่อพิจารณาต้องระบุปัญหา / ข้อเท็จจริง');return}
  if(!isDir()&&F.type==='พิจารณา'&&!F.req.trim()){toast('เรื่องเพื่อพิจารณาต้องระบุสิ่งที่ขอให้ที่ประชุม');return}
  const btn=$('#sfb');busy(btn,async()=>{const files=[...F.files];let n=0;
   for(const f of F.newFiles){n++;btn.textContent=`กำลังอัปโหลดไฟล์ ${n}/${F.newFiles.length}…`;const j=await api('uploadFile',{meetingId:F.meetingId,unit,name:f.name,mime:f.type,data:await b64(f)});files.push(j.file)}
