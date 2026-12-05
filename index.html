@@ -202,10 +202,10 @@ a.file{text-decoration:none}
    <label>อีเมล (Gmail)<input id="em" type="email" autocomplete="email" placeholder="name@gmail.com" required></label>
    <button class="btn pri wide" id="b1">ส่งรหัส OTP ทางอีเมล</button>
    <div class="demo" id="demoAcc" hidden>บัญชีตัวอย่าง:
-    <button type="button" data-em="asst.sec.rk@gmail.com">ผู้ช่วยเลขา</button>
-    <button type="button" data-em="pimcha.st@gmail.com">ผอ.</button>
-    <button type="button" data-em="pitch.travel@gmail.com">ผู้ดูแลระบบ</button>
-    <button type="button" data-em="ipd.rk@gmail.com">หน่วยงาน</button></div>
+    <button type="button" data-em="demo.sec@example.com">ผู้ช่วยเลขา</button>
+    <button type="button" data-em="demo.director@example.com">ผอ.</button>
+    <button type="button" data-em="demo.admin@example.com">ผู้ดูแลระบบ</button>
+    <button type="button" data-em="demo.ipd@example.com">หน่วยงาน</button></div>
   </form>
   <form id="f2" class="fcol" hidden>
    <p style="margin:0">ส่งรหัส 6 หลักไปที่ <b id="em2"></b> แล้ว <span class="hint">(รหัสหมดอายุใน 5 นาที)</span></p>
@@ -253,7 +253,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.7.3';
+const VER = '1.7.4';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -729,11 +729,11 @@ $('#view').addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='sf
 
 /* ================= demo backend ================= */
 const D={users:[
-  {email:'pitch.travel@gmail.com',name:'ผู้ดูแลระบบ',role:'admin',unit:'ผู้บริหาร',active:'Y',hasPin:true},
-  {email:'pimcha.st@gmail.com',name:'ผู้อำนวยการโรงพยาบาลร้องกวาง',role:'dir',unit:'ผู้บริหาร',active:'Y',hasPin:true},
-  {email:'asst.sec.rk@gmail.com',name:'นางสาวพิมพ์ชนก ศรีสุข',role:'sec',unit:'งานบริหารทั่วไป',active:'Y',hasPin:true},
-  {email:'ipd.rk@gmail.com',name:'นางวิไล ทองดี',role:'unit',unit:'งานผู้ป่วยใน, งานป้องกันการติดเชื้อ (IC)',active:'Y',hasPin:true},
-  {email:'pharm.rk@gmail.com',name:'ภก.ธนา มั่นคง',role:'unit',unit:'กลุ่มงานเภสัชกรรม',active:'Y',hasPin:false}],
+  {email:'demo.admin@example.com',name:'ผู้ดูแลระบบ',role:'admin',unit:'ผู้บริหาร',active:'Y',hasPin:true},
+  {email:'demo.director@example.com',name:'ผู้อำนวยการโรงพยาบาลร้องกวาง',role:'dir',unit:'ผู้บริหาร',active:'Y',hasPin:true},
+  {email:'demo.sec@example.com',name:'นางสาวพิมพ์ชนก ศรีสุข',role:'sec',unit:'งานบริหารทั่วไป',active:'Y',hasPin:true},
+  {email:'demo.ipd@example.com',name:'นางวิไล ทองดี',role:'unit',unit:'งานผู้ป่วยใน, งานป้องกันการติดเชื้อ (IC)',active:'Y',hasPin:true},
+  {email:'demo.pharm@example.com',name:'ภก.ธนา มั่นคง',role:'unit',unit:'กลุ่มงานเภสัชกรรม',active:'Y',hasPin:false}],
  units:['งานผู้ป่วยใน','งานผู้ป่วยนอก','งานอุบัติเหตุฉุกเฉิน','กลุ่มงานเภสัชกรรม','กลุ่มงานการพยาบาล','งานการเงินและบัญชี','กลุ่มงานประกันสุขภาพ','งานป้องกันการติดเชื้อ (IC)','งานบริหารทั่วไป','ทีมนำคุณภาพ','งานซ่อมบำรุง'],
  committees:[{name:'คณะกรรมการบริหารโรงพยาบาลร้องกวาง (กกบ.)',short:'กกบ',members:[{n:'ผู้อำนวยการโรงพยาบาลร้องกวาง',p:'ประธานกรรมการ'},{n:'หัวหน้ากลุ่มงานการแพทย์',p:'กรรมการ'},{n:'หัวหน้ากลุ่มงานการพยาบาล',p:'กรรมการ'},{n:'หัวหน้ากลุ่มงานเภสัชกรรม',p:'กรรมการ'},{n:'หัวหน้ากลุ่มงานบริหารทั่วไป',p:'กรรมการ'},{n:'หัวหน้ากลุ่มงานประกันสุขภาพ',p:'กรรมการ'},{n:'หัวหน้ากลุ่มงานบริการด้านปฐมภูมิ',p:'กรรมการ'},{n:'นักจัดการงานทั่วไป',p:'กรรมการและเลขานุการ'},{n:'นางสาวพิมพ์ชนก ศรีสุข',p:'ผู้ช่วยเลขานุการ'}]},
   {name:'คณะกรรมการป้องกันและควบคุมการติดเชื้อ (IC)',short:'IC',members:[]}],
