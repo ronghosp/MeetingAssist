@@ -256,7 +256,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.13.0';
+const VER = '1.14.0';
 document.getElementById('login-ver').textContent='v'+VER;
 const DEMO = !API_URL;
 const MAX_MB = 15;
@@ -365,6 +365,16 @@ async function saveBlob(name,blob){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('ดาวน์โหลด '+name)}
 
 /* ================= เอกสาร (blocks → HTML / DOCX) ================= */
+const withUnit=(t,u)=>{u=String(u||'').replace(/[()]/g,'').replace(/\s+/g,' ').trim();return u?`${t} (${u})`:String(t)};
+/* มติวาระ 3: ตัดบรรทัดที่ซ้ำกับผลการดำเนินงาน (เฉพาะในรายงาน ข้อมูลที่จดไว้ไม่ถูกแก้) */
+function newRes(f){const n=v=>thn(String(v||'')).replace(/[\s\-–•,.:()]/g,''),upd=n(f.upd),st=[f.s,f.status].map(n);
+ return String(f.res||'').split('\n').filter(l=>{let t=l.trim().replace(/^[-–•]\s*/,'');
+  if(/^ผลการดำเนินงาน/.test(t))t=t.replace(/^ผลการดำเนินงาน\s*:?\s*/,'').replace(/^(กำลังดำเนินการ|เกินกำหนด|เสร็จแล้ว)\s*[–-]?\s*/,'');
+  const c=n(t);return c&&!st.includes(c)&&!upd.includes(c)}).join('\n').trim()}
+/* รายละเอียดที่หน่วยงานเสนอ — ตัดช่องที่ว่างหรือข้อความซ้ำกับที่มีอยู่แล้ว */
+function itemInfo(x){const n=v=>String(v||'').replace(/\s+/g,''),seen=[n(x.title),n(x.sum),n(x.res)],out=[];
+ [['ที่มา',x.bg],['ปัญหา',x.prob],['แนวทางแก้ไข',x.sol],['ขอให้ที่ประชุม',x.req],['งบประมาณ',x.bud?x.bud+' บาท':'']].forEach(([k,v])=>{const c=n(v);if(!c||c==='-'||/^(เพื่อ)?(รับ)?ทราบ$/.test(c)||seen.some(t=>t.includes(c)))return;seen.push(c);out.push([k,String(v).trim()])});
+ return out}
 function minutesBlocks(){
  const m=S.m,B=[],P=(r,o={})=>B.push({k:'p',r:typeof r==='string'?[[r,{}]]:r,o}),T=(rows,o)=>B.push({k:'t',rows,...o});
  const mm=m.members||[],pr=mm.filter(x=>!isG(x)&&x.st==='มา'),ab=mm.filter(x=>!isG(x)&&x.st!=='มา'),gs=mm.filter(isG);
@@ -379,11 +389,11 @@ function minutesBlocks(){
   P([[`ระเบียบวาระที่ ${s} ${SEC[s]}`,{b:1}]],{before:160});
   if(s===3){const fl=repFollows(),own=fl.some(f=>f.res);
    if(!fl.length){P('- ไม่มี -',{i:1.25});continue}
-   fl.forEach((f,i)=>{P(`3.${i+1} ${f.topic} (จากการประชุมครั้งที่ ${f.from})`,{i:1.25});P(`ข้อสั่งการ: ${f.task} – ${f.owner}`,{i:2});P(`ผลการดำเนินงาน: ${f.s}${f.upd?' – '+f.upd:''}`,{i:2});if(f.sum)P(f.sum,{i:2});if(own)P([['มติที่ประชุม',{u:1}],[' '+(f.res||'ที่ประชุมรับทราบ'),{}]],{i:2})});
+   fl.forEach((f,i)=>{P(withUnit(`3.${i+1} ${f.topic} จากการประชุมครั้งที่ ${f.from}`,f.owner),{i:1.25});P(`ผลการดำเนินงาน: ${f.s}${f.upd?' – '+f.upd:''}`,{i:2});if(f.sum&&f.sum.trim()!==String(f.upd||'').trim())P(f.sum,{i:2});if(own)P([['มติที่ประชุม',{u:1}],[' '+(newRes(f)||'ที่ประชุมรับทราบ'),{}]],{i:2})});
    if(!own)P([['มติที่ประชุม',{u:1}],[' ที่ประชุมรับทราบ และให้ติดตามเรื่องที่ยังไม่แล้วเสร็จในการประชุมครั้งต่อไป',{}]],{i:2});continue}
   const it=secItems(s);if(!it.length){P('- ไม่มี -',{i:1.25});continue}
-  it.forEach((x,i)=>{P([[`${s}.${i+1} ${x.title}`,{b:1}]],{i:1.25,before:60});
-   if(s>2&&(x.by||x.unit))P(`ผู้นำเสนอ: ${x.by||'-'}${x.unit?' ('+x.unit+')':''}`,{i:2});
+  it.forEach((x,i)=>{P([[withUnit(`${s}.${i+1} ${x.title}`,s>2?x.unit:''),{b:1}]],{i:1.25,before:60});
+   if(s>3)itemInfo(x).forEach(([k,v])=>P(`${k}: ${v}`,{i:2}));
    if(x.sum)P(x.sum,{i:2});
    P([['มติที่ประชุม',{u:1}],[' '+(x.res||'....................................................'),{}]],{i:2});
    const ac=(x.acts||[]).filter(a=>a.task);
@@ -392,7 +402,7 @@ function minutesBlocks(){
  P(`(ลงชื่อ) ........................................ ผู้จดรายงานการประชุม\n(${m.recorder||'........................................'})\n${m.recPos||''}`,{i:4.5,c:1,before:480});
  P(`(ลงชื่อ) ........................................ ผู้ตรวจรายงานการประชุม\n(${m.checker||'........................................'})`,{i:4.5,c:1,before:360});
  const rows=[['วาระที่','เรื่อง','มติที่ประชุม / ข้อสั่งการ','ผู้รับผิดชอบ','กำหนดเสร็จ']];
- for(let s=1;s<=6;s++)if(s===3)repFollows().forEach((f,i)=>{if(f.res)rows.push([`3.${i+1}`,f.topic,f.res,f.owner||'-',okd(f.due)?shd(f.due):'-'])});else secItems(s).forEach((x,i)=>{const ac=(x.acts||[]).filter(a=>a.task);
+ for(let s=1;s<=6;s++)if(s===3)repFollows().forEach((f,i)=>{const r=newRes(f);if(r)rows.push([`3.${i+1}`,f.topic,r,f.owner||'-',okd(f.due)?shd(f.due):'-'])});else secItems(s).forEach((x,i)=>{const ac=(x.acts||[]).filter(a=>a.task);
   rows.push([`${s}.${i+1}`,x.title,(x.res||'-')+ac.map(a=>'\n- '+a.task).join(''),ac.map(a=>a.owner||'-').join('\n')||'-',ac.map(a=>okd(a.due)?shd(a.due):'-').join('\n')||'-'])});
  P([[`สรุปมติและข้อสั่งการ การประชุม${m.committee} ครั้งที่ ${m.no}`,{b:1}]],{c:1,pb:1});
  T(rows,{w:[800,2600,3172,1500,1000],border:true,head:true});
@@ -403,7 +413,7 @@ function agendaBlocks(){
  for(let s=1;s<=6;s++){P([[`ระเบียบวาระที่ ${s} ${SEC[s]}`,{b:1}]],{before:160});
   if(s===3){const fl=prevFollows();if(!fl.length)P('- ไม่มี -',{i:1.25});fl.forEach((f,i)=>P(`3.${i+1} ${f.topic} – ${f.owner}`,{i:1.25}));continue}
   const it=secItems(s);if(!it.length)P(s===6?'- ถ้ามี -':'- ไม่มี -',{i:1.25});
-  it.forEach((x,i)=>{P(`${s}.${i+1} ${x.title}${s>3&&x.unit?' ('+x.unit+')':''}`,{i:1.25});P(`${x.by?'ผู้นำเสนอ: '+x.by+'  ':''}เวลานำเสนอ ${+x.min||5} นาที`,{i:2});if((x.files||[]).length)P([['เอกสารประกอบ: ',{}],...x.files.flatMap((f,k)=>[...(k?[[', ',{}]]:[]),[f.name,{href:f.url}]])],{i:2})})}
+  it.forEach((x,i)=>{P(withUnit(`${s}.${i+1} ${x.title}`,s>2?x.unit:''),{i:1.25});P(`เวลานำเสนอ ${+x.min||5} นาที`,{i:2});if((x.files||[]).length)P([['เอกสารประกอบ: ',{}],...x.files.flatMap((f,k)=>[...(k?[[', ',{}]]:[]),[f.name,{href:f.url}]])],{i:2})})}
  {const tot=curItems().filter(x=>x.st==='agenda').reduce((a,x)=>a+(+x.min||5),0);P(`รวมเวลานำเสนอประมาณ ${tot>=60?Math.floor(tot/60)+' ชั่วโมง '+(tot%60?tot%60+' นาที':''):tot+' นาที'} (ไม่รวมวาระที่ ๓)`,{before:240})}
  if(m.folderUrl&&/^https/.test(m.folderUrl))P([['ดาวน์โหลดเอกสารประกอบทั้งหมด: ',{}],['เปิดโฟลเดอร์ Google Drive',{href:m.folderUrl,alt:m.folderUrl}]],{before:120});
  return B}
@@ -457,7 +467,7 @@ function detailHTML(){
   if(s===3)h=prevFollows().map((f,i)=>`<div class="di"><p class="b">3.${i+1} ${esc(f.topic)}</p><p class="mn">ผู้รับผิดชอบ ${esc(f.owner||'-')} · จากครั้งที่ ${esc(f.from||'-')} · สถานะ ${esc(fstat(f))}</p>${row('ข้อสั่งการ',f.task)}${row('ความคืบหน้า',f.upd)}</div>`).join('');
   else h=secItems(s).map((x,i)=>{const files=(x.files||[]).map(f=>/^https:\/\//.test(f.url||'')?`<a href="${esc(f.url)}">${esc(f.name)}</a>`:esc(f.name)).join('<br>');
    const info=row('ที่มา',x.bg)+row('ปัญหา',x.prob)+row('แนวทางแก้ไข',x.sol)+row('ขอให้ที่ประชุม',x.req)+row('งบประมาณ',x.bud?x.bud+' บาท':'');
-   return`<div class="di"><p class="b">${s}.${i+1} ${esc(x.title)}</p><p class="mn">${esc(x.unit||'-')}${x.by?' · ผู้นำเสนอ '+esc(x.by):''}${s>3&&x.type?' · เพื่อ'+esc(x.type):''} · ${+x.min||5} นาที</p>${info||'<p class="mn">- ไม่มีรายละเอียดเพิ่มเติม -</p>'}${files?`<p class="dk">เอกสารประกอบ</p><p class="dv">${files}</p>`:''}</div>`}).join('');
+   return`<div class="di"><p class="b">${esc(withUnit(`${s}.${i+1} ${x.title}`,x.unit))}</p><p class="mn">${s>3&&x.type?'เพื่อ'+esc(x.type)+' · ':''}${+x.min||5} นาที</p>${info||'<p class="mn">- ไม่มีรายละเอียดเพิ่มเติม -</p>'}${files?`<p class="dk">เอกสารประกอบ</p><p class="dv">${files}</p>`:''}</div>`}).join('');
   if(h)body+=`<h4>ระเบียบวาระที่ ${s} ${esc(SEC[s])}</h4>${h}`}
  return`<div class="doc"><p class="c b">รายละเอียดประกอบระเบียบวาระการประชุม</p><p class="c b">${esc(m.committee)} ครั้งที่ ${esc(m.no)}</p><p class="c b">${thd(m.date)} เวลา ${tt(m.start)} ณ ${esc(m.place)}</p>${body||'<p class="c">ยังไม่มีเรื่องในวาระ</p>'}</div>`}
 function printHTML(title,html,multi){
