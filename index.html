@@ -253,7 +253,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.9.0';
+const VER = '1.10.0';
 const DEMO = !API_URL;
 const MAX_MB = 15;
 
@@ -428,7 +428,18 @@ function agendaHTML(){
  return`<div class="frame"><p class="agno">Agenda ${esc(m.no)}</p><p class="c b">ระเบียบวาระการประชุม</p><p class="c b">${esc(m.committee)} ครั้งที่ ${esc(m.no)}</p><p class="c b">${thd(m.date)} เวลา ${tm}</p><p class="c b">ณ ${esc(m.place)}</p>
  <table class="agt"><colgroup><col style="width:7%"><col style="width:55%"><col style="width:10%"><col style="width:28%"></colgroup><thead><tr><th>วาระที่</th><th>เรื่อง</th><th>เอกสาร</th><th>ผู้เสนอ</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="foot"><div>${qr?`<p>QR Code เอกสารประกอบการประชุม</p>`:''}${/^https:\/\//.test(m.folderUrl||'')?`<p class="mn"><a href="${esc(m.folderUrl)}">เปิดโฟลเดอร์เอกสารทั้งหมด</a></p>`:''}</div><div class="tr"><p>รวมเวลานำเสนอประมาณ ${th}</p><p class="mn">(ไม่รวมวาระที่ 3)</p></div>${qr?`<div class="qr">${qr}</div>`:''}</div></div>`}
-function printHTML(title,html){
+function detailHTML(){
+ const m=S.m,row=(k,v)=>v?`<p class="dk">${k}</p><p class="dv">${esc(v)}</p>`:'';
+ let body='';
+ for(let s=1;s<=6;s++){
+  let h='';
+  if(s===3)h=prevFollows().map((f,i)=>`<div class="di"><p class="b">3.${i+1} ${esc(f.topic)}</p><p class="mn">ผู้รับผิดชอบ ${esc(f.owner||'-')} · จากครั้งที่ ${esc(f.from||'-')} · สถานะ ${esc(fstat(f))}</p>${row('ข้อสั่งการ',f.task)}${row('ความคืบหน้า',f.upd)}</div>`).join('');
+  else h=secItems(s).map((x,i)=>{const files=(x.files||[]).map(f=>/^https:\/\//.test(f.url||'')?`<a href="${esc(f.url)}">${esc(f.name)}</a>`:esc(f.name)).join('<br>');
+   const info=row('ที่มา',x.bg)+row('ปัญหา',x.prob)+row('แนวทางแก้ไข',x.sol)+row('ขอให้ที่ประชุม',x.req)+row('งบประมาณ',x.bud?x.bud+' บาท':'');
+   return`<div class="di"><p class="b">${s}.${i+1} ${esc(x.title)}</p><p class="mn">${esc(x.unit||'-')}${x.by?' · ผู้นำเสนอ '+esc(x.by):''}${s>3&&x.type?' · เพื่อ'+esc(x.type):''} · ${+x.min||5} นาที</p>${info||'<p class="mn">- ไม่มีรายละเอียดเพิ่มเติม -</p>'}${files?`<p class="dk">เอกสารประกอบ</p><p class="dv">${files}</p>`:''}</div>`}).join('');
+  if(h)body+=`<h4>ระเบียบวาระที่ ${s} ${esc(SEC[s])}</h4>${h}`}
+ return`<div class="doc"><p class="c b">รายละเอียดประกอบระเบียบวาระการประชุม</p><p class="c b">${esc(m.committee)} ครั้งที่ ${esc(m.no)}</p><p class="c b">${thd(m.date)} เวลา ${tt(m.start)} ณ ${esc(m.place)}</p>${body||'<p class="c">ยังไม่มีเรื่องในวาระ</p>'}</div>`}
+function printHTML(title,html,multi){
  const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วกดอีกครั้ง');return}
  const d=document.createElement('div');d.innerHTML=html;thaiDigits(d);
  w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>
@@ -445,9 +456,12 @@ a{color:#1d4ed8;text-decoration:underline}
 .agt td.t{padding-left:1.4em}.agt tr{break-inside:avoid}.mn{color:#444;font-size:.9em}
 .foot{display:flex;gap:1em;align-items:flex-start;margin-top:.6em}.foot>div:first-child{flex:1}.foot .tr{text-align:right}
 .qr svg{width:2.4cm;height:2.4cm;display:block}
+.doc{font-size:12pt;line-height:1.45}.doc h4{margin:1em 0 .3em;border-bottom:1px solid #000;font-size:1.05em;break-after:avoid}
+.di{margin:0 0 .9em}.di .b,.dk{break-after:avoid}.dk{font-weight:700;margin-top:.3em}.dv{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1.4em}
+@media screen{.doc{max-width:18cm;margin:0 auto 2cm;background:#fff;padding:1cm}}
 .bar{background:#fff8e6;padding:10px;font-size:12pt;text-align:center;border-bottom:1px solid #e5d3a1;margin-bottom:16px}
 @media print{.bar{display:none}}@media screen{body{background:#eee}.frame{margin:0 auto 2cm;background:#fff}}
-</style></head><body><div class="bar">เลือกปลายทาง <b>"บันทึกเป็น PDF" (Save as PDF)</b> แล้วกดบันทึก — ลิงก์ Download ในไฟล์ PDF กดเปิดได้ · ย่อให้พอดี A4 หน้าเดียว (ตัวอักษร <span id="fsn"></span> pt) <button onclick="print()">พิมพ์ / บันทึก PDF</button></div>${d.innerHTML}</body></html>`);
+</style></head><body><div class="bar">เลือกปลายทาง <b>"บันทึกเป็น PDF" (Save as PDF)</b> แล้วกดบันทึก — ลิงก์ Download ในไฟล์ PDF กดเปิดได้${multi?' ':' · ย่อให้พอดี A4 หน้าเดียว (ตัวอักษร <span id="fsn"></span> pt) '}<button onclick="print()">พิมพ์ / บันทึก PDF</button></div>${d.innerHTML}</body></html>`);
  w.document.close();
  const fit=()=>{try{const D=w.document,f=D.querySelector('.frame');if(f){const H=27.3*37.795*0.93;let fs=8.8;f.style.setProperty('--fs',fs+'pt');while(f.offsetHeight>H&&fs>5.5){fs-=.2;fs=Math.round(fs*10)/10;f.style.setProperty('--fs',fs+'pt')}const n=D.getElementById('fsn');if(n)n.textContent=fs}}catch(e){}};
  let done=false;const go=()=>{if(done)return;done=true;fit();setTimeout(()=>{try{w.focus();w.print()}catch(e){}},300)};
@@ -492,7 +506,7 @@ V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=canSec()&&!locked(),
    ${x.bg||x.prob?`<details><summary>รายละเอียดที่หน่วยงานเสนอ</summary>${detail(x)}</details>`:''}</div>
    <div class="act row">${ed?`${i?`<button class="btn ghost sm" data-act="up" data-id="${x.id}" aria-label="เลื่อนขึ้น">▲</button>`:''}<button class="btn ghost sm" data-act="delitem" data-id="${x.id}">ลบ</button>`:''}</div></div>`).join(''):`<p class="hint">- ${s===6?'บันทึกเพิ่มได้ระหว่างประชุม':'ไม่มี'} -</p>`}
   h+=`</div>`}
- h+=`<div class="row" style="margin-top:16px">${canSec()?`<button class="btn pri" data-act="send">ส่ง Agenda ให้กรรมการ</button>`:''}<button class="btn" data-act="pdfagenda">ดาวน์โหลด Agenda (PDF พร้อมลิงก์)</button><button class="btn ghost sm" data-act="dlagenda">Word</button>${m.sent==='Y'?`<span class="tag ok">ส่ง Agenda แล้ว</span>`:''}</div></div>`;
+ h+=`<div class="row" style="margin-top:16px">${canSec()?`<button class="btn pri" data-act="send">ส่ง Agenda ให้กรรมการ</button>`:''}<button class="btn" data-act="pdfagenda">ดาวน์โหลด Agenda (PDF พร้อมลิงก์)</button><button class="btn ghost sm" data-act="dlagenda">Word</button><button class="btn" data-act="pdfdetail">รายละเอียดวาระสำหรับกรรมการ (PDF)</button>${m.sent==='Y'?`<span class="tag ok">ส่ง Agenda แล้ว</span>`:''}</div></div>`;
  return h};
 const detail=x=>`<dl class="dl"><dt>ที่มา</dt><dd>${esc(x.bg)||'-'}</dd><dt>ปัญหา</dt><dd>${esc(x.prob)||'-'}</dd><dt>แนวทางแก้ไข</dt><dd>${esc(x.sol)||'-'}</dd><dt>ขอให้ที่ประชุม</dt><dd>${esc(x.req)||'-'}</dd>${x.bud?`<dt>งบประมาณ</dt><dd>${esc(x.bud)} บาท</dd>`:''}</dl>`;
 
@@ -685,6 +699,7 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='send')busy(b,async()=>{await flush();const j=await api('sendAgenda',{meetingId:S.m.id});S.m.sent='Y';const m=S.m;
   const txt=`เรียน ${m.committee.replace(/\s*\(.*\)/,'')}\nขอเชิญประชุม ครั้งที่ ${m.no}\n${thd(m.date)} เวลา ${tt(m.start)}\nณ ${m.place}\n\nระเบียบวาระและเอกสารประกอบ (Google Drive):\n${j.folderUrl||''}\n\nขอให้ท่านศึกษาเอกสารล่วงหน้า หากไม่สามารถเข้าร่วมประชุมได้ โปรดแจ้งเลขานุการ`;
   openM(`<h3>ข้อความแจ้งเวียน Agenda</h3><p class="hint" style="margin:0">คัดลอกไปส่งในกลุ่ม LINE หรืออีเมลกรรมการ พร้อมแนบไฟล์ Agenda (Word)</p><textarea id="mtxt" style="min-height:240px">${esc(txt)}</textarea><div class="row"><button class="btn pri" data-mact="copy">คัดลอกข้อความ</button><button class="btn" data-act="close">ปิด</button></div>`);render()});
+ if(a==='pdfdetail')printHTML('รายละเอียดวาระ '+mLabel(S.m).replace(/[\\/:*?"<>|]/g,'-'),detailHTML(),true);
  if(a==='pdfagenda')printHTML('Agenda '+mLabel(S.m).replace(/[\\/:*?"<>|]/g,'-'),agendaHTML());
  if(a==='dlagenda')busy(b,async()=>saveBlob(fname('ระเบียบวาระการประชุม'),await makeDocx(agendaBlocks())));
  if(a==='dlmin')busy(b,async()=>saveBlob(fname('รายงานการประชุม'+(S.m.review==='approved'?'':' (ร่าง)')),await makeDocx(minutesBlocks())));
