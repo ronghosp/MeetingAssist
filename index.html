@@ -139,7 +139,7 @@ th{font-size:14px;color:var(--muted);font-weight:600}
 .paper .i1{padding-left:2.5em}.paper .i2{padding-left:4em}.paper .i3{padding-left:5.5em}
 .paper .sg{margin-top:28px;padding-left:45%;text-align:center}
 .paper table{margin-top:6px}.paper td,.paper th{border:1px solid #999;color:#111;font-size:15px;padding:4px 6px}
-.paper .ppl td{border:0;padding:0 6px}
+.paper .ppl{width:100%;table-layout:fixed}.paper .ppl td{border:0;padding:0 6px;vertical-align:top}
 .paper .pb{border-top:1px dashed #bbb;margin:26px 0 16px}
 .stamp{position:absolute;top:40px;right:30px;border:3px solid var(--seal);color:var(--seal);border-radius:10px;padding:6px 14px;transform:rotate(-8deg);font-weight:700;text-align:center;line-height:1.2;background:#fff9}
 .stamp small{display:block;font-weight:500;font-size:12px}
@@ -256,7 +256,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.15.0';
+const VER = '1.16.0';
 document.getElementById('login-ver').textContent='v'+VER;
 const DEMO = !API_URL;
 const MAX_MB = 15;
@@ -376,14 +376,19 @@ function newRes(f){const n=v=>thn(String(v||'')).replace(/[\s\-–•,.:()]/g,''
 function itemInfo(x){const n=v=>String(v||'').replace(/\s+/g,''),seen=[n(x.title),n(x.sum),n(x.res)],out=[];
  [['ที่มา',x.bg],['ปัญหา',x.prob],['แนวทางแก้ไข',x.sol],['ขอให้ที่ประชุม',x.req],['งบประมาณ',x.bud?x.bud+' บาท':'']].forEach(([k,v])=>{const c=n(v);if(!c||c==='-'||/^(เพื่อ)?(รับ)?ทราบ$/.test(c)||seen.some(t=>t.includes(c)))return;seen.push(c);out.push([k,String(v).trim()])});
  return out}
+/* รายชื่อในรายงาน: แยก "ชื่อ-สกุล" กับ "ตำแหน่ง" ที่พิมพ์ต่อกัน และยุบช่องว่าง/แท็บที่เกิน */
+const POS=/ (?=(รองผู้อำนวยการ|ผู้อำนวยการ|หัวหน้า|นายแพทย์|แพทย์|ทันตแพทย์|ทันตาภิบาล|เภสัชกร|พยาบาล|นัก(วิชาการ|กายภาพ|เทคนิค|จัดการ|แพทย์|รังสี|โภชนา|จิตวิทยา|สังคม|กิจกรรม|วิเคราะห์|ทรัพยากร|การ)|เจ้าพนักงาน|เจ้าหน้าที่|พนักงาน|ผู้ช่วย))/;
+function splitName(v){const t=String(v||'').replace(/\s+/g,' ').trim(),k=t.search(POS);return k<0?[t,'']:[t.slice(0,k),t.slice(k+1)]}
+const PW=[3450,3800,1822];
 function minutesBlocks(){
  const m=S.m,B=[],P=(r,o={})=>B.push({k:'p',r:typeof r==='string'?[[r,{}]]:r,o}),T=(rows,o)=>B.push({k:'t',rows,...o});
  const mm=m.members||[],pr=mm.filter(x=>!isG(x)&&x.st==='มา'),ab=mm.filter(x=>!isG(x)&&x.st!=='มา'),gs=mm.filter(isG);
  if(m.review!=='approved')P('(ร่าง)',{c:1});
  P([['รายงานการประชุม'+m.committee,{b:1}]],{c:1});P('ครั้งที่ '+m.no,{c:1});P('เมื่อ'+thd(m.date),{c:1});P('ณ '+m.place,{c:1});P('----------------------------------------',{c:1});
- P([['ผู้มาประชุม',{b:1}]],{before:120});T(pr.map((x,i)=>[`${i+1}. ${x.n}`,x.p]),{w:[5000,4072],border:false});
- if(ab.length){P([['ผู้ไม่มาประชุม',{b:1}]],{before:120});T(ab.map((x,i)=>[`${i+1}. ${x.n}`,x.why||x.st]),{w:[5000,4072],border:false})}
- if(gs.length){P([['ผู้เข้าร่วมประชุม',{b:1}]],{before:120});T(gs.map((x,i)=>[`${i+1}. ${x.n}`,x.p||'']),{w:[5000,4072],border:false})}
+ P([['ผู้มาประชุม',{b:1}]],{before:120});const ppl=(list,last)=>T(list.map((x,i)=>{const[n,p]=splitName(x.n);return[`${i+1}. ${n}`,p,last(x)]}),{w:PW,border:false});
+ ppl(pr,x=>x.p||'');
+ if(ab.length){P([['ผู้ไม่มาประชุม',{b:1}]],{before:120});ppl(ab,x=>x.why||x.st)}
+ if(gs.length){P([['ผู้เข้าร่วมประชุม',{b:1}]],{before:120});T(gs.map((x,i)=>{const[n,p]=splitName(x.n);return[`${i+1}. ${n}`,[p,x.p].filter(Boolean).join(' '),'']}),{w:PW,border:false})}
  P([['เริ่มประชุมเวลา '+tt(m.start),{b:1}]],{before:120});
  P((quorum(m).ok?'เมื่อครบองค์ประชุมแล้ว ':'')+'ประธานกล่าวเปิดการประชุมและดำเนินการประชุมตามระเบียบวาระ ดังนี้',{i:1.25});
  for(let s=1;s<=6;s++){
@@ -421,7 +426,7 @@ function agendaBlocks(){
 function blocksHTML(B){
  const rh=r=>r.map(([t,o])=>{let s=esc(thn(t)).replace(/\n/g,'<br>');if(o.b)s=`<b>${s}</b>`;if(o.u)s=`<u>${s}</u>`;if(o.href&&/^https:\/\//.test(o.href))s=`<a href="${esc(o.href)}" target="_blank" rel="noopener">${s}</a>`;return s}).join('');
  return B.map(b=>b.k==='p'?`<p class="${b.o.c?'c':''}${b.o.pb?' pb':''}" style="--i:${b.o.i||0};${b.o.before?`margin-top:${b.o.before/20}pt`:''}">${rh(b.r)||'&nbsp;'}</p>`
-  :`<table class="${b.border?'':'ppl'}">${b.rows.map((r,i)=>`<tr>${r.map(c=>b.head&&!i?`<th>${esc(thn(c))}</th>`:`<td>${esc(thn(c)).replace(/\n/g,'<br>')}</td>`).join('')}</tr>`).join('')}</table>`).join('')}
+  :`<table class="${b.border?'':'ppl'}">${b.border?'':`<colgroup>${b.w.map(w=>`<col style="width:${(w*100/b.w.reduce((a,c)=>a+c,0)).toFixed(1)}%">`).join('')}</colgroup>`}${b.rows.map((r,i)=>`<tr>${r.map(c=>b.head&&!i?`<th>${esc(thn(c))}</th>`:`<td>${esc(thn(c)).replace(/\n/g,'<br>')}</td>`).join('')}</tr>`).join('')}</table>`).join('')}
 /* DOCX: Thai line breaking ด้วย zero-width space + ปิดตรวจคำสะกด */
 const FONT='TH SarabunIT๙';
 const SEG=(()=>{try{return new Intl.Segmenter('th',{granularity:'word'})}catch(e){return null}})();
