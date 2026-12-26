@@ -132,7 +132,8 @@ th{font-size:14px;color:var(--muted);font-weight:600}
 .scroll{overflow-x:auto}
 /* A4 */
 .rv{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
-@media(max-width:1000px){.rv{grid-template-columns:minmax(0,1fr)}}
+.rvjump{display:none}
+@media(max-width:1000px){.rv{grid-template-columns:minmax(0,1fr)}.rvjump{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}}
 .paper{background:#fff;color:#111;border:1px solid var(--line);box-shadow:0 8px 30px #0002;padding:2.5cm 2cm 2cm 3cm;max-width:21cm;width:100%;margin:0 auto;font-size:16px;line-height:1.55;position:relative;font-family:"TH SarabunIT๙","TH Sarabun New",Sarabun,sans-serif}
 @media(max-width:700px){.paper{padding:28px 18px;font-size:15px}}
 .paper p{margin:0}.paper .c{text-align:center}.paper .b{font-weight:700;margin-top:10px}
@@ -237,6 +238,7 @@ a.file{text-decoration:none}
 .scr .wait{margin:auto;text-align:center;font-size:28px;color:#5a6a84;padding:30px}
 @media(max-width:900px){.lv,.lv.nonote,.lv.norail,.lv.norail.nonote{grid-template:auto auto auto/minmax(0,1fr);overflow:auto;align-content:start}.lvh{flex-wrap:wrap;position:sticky;top:0;z-index:2}.lvh b{flex:1 1 60%;font-size:16px}
  .lvr,.lvm,.lvn{grid-column:1;overflow:visible;border:0}.lvm{font-size:calc(18px*var(--fs,1));padding:16px}.lvn textarea{max-height:none}.lvfile{min-height:70vh}.lvonly{display:none!important}}
+.clash{border:1px solid var(--line,#d5dce6);border-radius:10px;padding:12px;display:grid;gap:8px}.clash p{white-space:pre-wrap;margin:4px 0 0;max-height:30vh;overflow:auto}.clash mark{background:light-dark(#ffe58a,#6b5200);color:inherit}.clash textarea{min-height:110px}body:has(#netbar:not([hidden])) #toast{bottom:96px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -295,7 +297,7 @@ a.file{text-decoration:none}
  </main>
 </div>
 <div id="toast" role="status"></div>
-<div id="netbar" role="alert" hidden><span id="netmsg"></span><button class="btn sm" id="netretry" type="button">ลองบันทึกอีกครั้ง</button></div>
+<div id="netbar" role="alert" hidden><span id="netmsg"></span><button class="btn sm" id="netview" type="button" hidden>ดูและเลือก</button><button class="btn sm" id="netretry" type="button">ลองบันทึกอีกครั้ง</button></div>
 <div id="modal" hidden><div class="mbox" id="mbody"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -303,7 +305,7 @@ a.file{text-decoration:none}
 {
 /* ================= ตั้งค่า ================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyHSoNHWkVb_UKBXjLzqERiVuC-V8mug9CNZT3X9gqY3UyZpsuDWlhROkmQksS3utvz7w/exec';            // ← วาง URL Web app ของ Google Apps Script ที่นี่ (เว้นว่าง = โหมดทดลอง)
-const VER = '1.17.0';
+const VER = '1.18.0';
 document.getElementById('login-ver').textContent='v'+VER;
 const DEMO = !API_URL;
 const MAX_MB = 15;
@@ -348,13 +350,19 @@ const splitU=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
 const myUnits=()=>S.user?.role==='unit'?splitU(S.user.unit):[S.viewUnit||S.units[0]||'งานผู้ป่วยใน'];
 const myUnit=()=>myUnits()[0]||'';
 const inMine=u=>myUnits().includes(u);
-const isAdmin=()=>S.user?.role==='admin';
+/* บทบาทจริงของบัญชี (มาจากหลังบ้าน) แยกจาก S.role ซึ่งเป็นแค่มุมมองหน้าจอ · หลังบ้านเป็นผู้ตัดสินสิทธิ์ทุกครั้ง */
+const roles=()=>S.user?.roles?.length?S.user.roles:S.user?[S.user.role]:[];
+const has=r=>roles().includes(r);
+const isAdmin=()=>has('admin');
+const roleTxt=u=>(u.roles?.length?u.roles:[u.role]).map(r=>ROLE[r]||r).join(' + ');
+const homeRole=()=>{let v='';try{v=localStorage.getItem('rkmeet-view|'+S.user.email)||''}catch(e){}return isAdmin()&&['admin','sec','dir'].includes(v)?v:has('dir')?'dir':has('admin')?'admin':S.user.role};
 const canSec=()=>S.role==='sec'||S.role==='admin';
-const canDir=()=>S.role==='dir'||S.role==='admin';
+const canDir=()=>has('dir')&&(S.role==='dir'||S.role==='admin');
 const locked=()=>S.m?.review==='approved';
 const isG=x=>!!x.g||x.st==='ผู้เข้าร่วม';
 /* องค์ประชุม: กรรมการมาไม่น้อยกว่ากึ่งหนึ่ง */
 const quorum=m=>{const c=(m.members||[]).filter(x=>!isG(x)),p=c.filter(x=>x.st==='มา').length,need=Math.ceil(c.length/2);return{p,n:c.length,need,ok:c.length>0&&p>=need}};
+const gas110=()=>DEMO||String(S.apiVer||'0').localeCompare('1.10.0',undefined,{numeric:true})>=0;
 const gas17=()=>DEMO||String(S.apiVer||'0').localeCompare('1.7.0',undefined,{numeric:true})>=0;
 const gas19=()=>DEMO||String(S.apiVer||'0').localeCompare('1.9.0',undefined,{numeric:true})>=0;
 const gas18=()=>DEMO||String(S.apiVer||'0').localeCompare('1.8.0',undefined,{numeric:true})>=0;
@@ -367,30 +375,115 @@ const repFollows=()=>{const m=S.m;if(m.review==='approved'&&m.snap&&m.snap.list)
 async function api(action,data={}){
  if(DEMO)return demo(action,data);
  let j;
- try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:S.token,...data})});j=await r.json()}
+ try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:S.token,as:S.role,...data})});j=await r.json()}
  catch(e){throw Object.assign(new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจอินเทอร์เน็ต'),{net:true})}
- if(!j.ok){if(j.auth&&S.user){logout(true)}throw Object.assign(new Error(j.error||'เกิดข้อผิดพลาด'),{auth:!!j.auth,net:/lock|timed? ?out|too many|try again/i.test(j.error||'')})}
+ if(!j.ok){if(j.auth&&S.user){logout(true)}throw Object.assign(new Error(j.error||'เกิดข้อผิดพลาด'),{auth:!!j.auth,net:!!j.busy||/lock|timed? ?out|too many|try again/i.test(j.error||''),conflict:j.conflict,rev:j.rev})}
  return j}
 
-/* autosave (debounce) — ไม่สำเร็จจะเก็บไว้และลองใหม่ จนกว่าจะบันทึกครบ */
-const pend={},failed=new Map(),running={},dirty={};let flying=0;
-function setSave(){const e=$('#save'),bad=failed.size>0,busyS=flying>0||Object.keys(pend).length>0;
+/* ================= autosave =================
+   1) รายการเดียวกันบันทึกทีละคำขอตามลำดับ และส่งเฉพาะช่องที่แก้
+   2) ส่งค่าที่รู้จักล่าสุด (base) ไปด้วย ถ้าอีกเครื่องแก้ช่องเดียวกันไปแล้ว หลังบ้านจะไม่บันทึกทับ → เก็บไว้ใน e.c ให้ผู้ใช้เลือก ไม่ลองซ้ำเอง
+   3) ข้อความที่ยังไม่บันทึกเก็บสำเนาในเครื่อง (แยกตามบัญชี ลบเมื่อบันทึกสำเร็จ) รีเฟรชหรือหมดเวลาแล้วไม่หาย */
+const pend={},failed=new Map(),running={},ent={},srv={};let flying=0;
+const clashes=()=>Object.entries(ent).flatMap(([k,e])=>Object.keys(e.c).filter(f=>f!=='rt'||!('res'in e.c)).map(f=>[k,f]));
+const unsaved=()=>Object.keys(pend).length+failed.size+flying+clashes().length;
+function setSave(){const e=$('#save'),nc=clashes().length,bad=failed.size>0||nc>0,busyS=flying>0||Object.keys(pend).length>0;
  e.className='save'+(bad?' err':'');e.textContent=bad?'ยังบันทึกไม่ครบ':busyS?'กำลังบันทึก…':'บันทึกแล้ว ✓';
  const l=$('#lvsave');if(l){l.textContent=e.textContent;l.className=bad?'err':''}
- const n=$('#netbar');n.hidden=!bad;if(bad)$('#netmsg').textContent=`ยังไม่ได้บันทึก ${failed.size} รายการ — อย่าปิดหรือรีเฟรชหน้านี้`}
+ const n=$('#netbar');n.hidden=!bad;if(!bad)return;
+ const why=[...failed.values()].find(x=>!x.net)?.msg||'';
+ $('#netmsg').textContent=nc?`มีข้อความที่แก้ชนกับอีกเครื่อง ${nc} จุด — ข้อความของท่านยังอยู่ รอท่านเลือก`:`ยังไม่ได้บันทึก ${failed.size} รายการ${why?` (${why})`:' — อย่าปิดหน้านี้ ระบบกำลังลองใหม่'}`;
+ $('#netretry').hidden=!failed.size;$('#netview').hidden=!nc&&![...failed.keys()].some(k=>ent[k])}
 function later(key,fn,ms=900){if(pend[key])clearTimeout(pend[key].t);pend[key]={fn,t:setTimeout(()=>runP(key),ms)};setSave()}
-/* รายการเดียวกันบันทึกทีละคำขอ ตามลำดับที่พิมพ์ — กันข้อความเก่าไปทับข้อความใหม่ */
 async function runP(key){const p=pend[key];if(!p)return;delete pend[key];flying++;setSave();
  const prev=running[key];let done;const me=running[key]=new Promise(r=>done=r);if(prev)await prev;
  try{await p.fn();failed.delete(key)}
- catch(e){const first=!failed.has(key);failed.set(key,p.fn);
+ catch(e){const first=!failed.has(key);failed.set(key,{fn:p.fn,msg:e.message,net:!!(e.net||e.auth)});
   if((e.net||e.auth)&&!pend[key])pend[key]={fn:p.fn,t:e.auth?0:setTimeout(()=>runP(key),5000)};
   if(first)toast(e.message)}
  finally{done();if(running[key]===me)delete running[key];flying--;setSave()}}
-async function flush(){failed.forEach((fn,k)=>{if(!pend[k])pend[k]={fn,t:0}});await Promise.all(Object.keys(pend).map(k=>{clearTimeout(pend[k].t);return runP(k)}));await Promise.all(Object.values(running))}
-function dropPend(){Object.keys(pend).forEach(k=>{clearTimeout(pend[k].t);delete pend[k]});failed.clear();Object.keys(dirty).forEach(k=>delete dirty[k]);setSave()}
+async function flush(){failed.forEach((x,k)=>{if(!pend[k])pend[k]={fn:x.fn,t:0}});await Promise.all(Object.keys(pend).map(k=>{clearTimeout(pend[k].t);return runP(k)}));await Promise.all(Object.values(running))}
+/* ก่อนเปลี่ยนการประชุม / มุมมอง / ส่งตรวจ / ออกจากระบบ: true = บันทึกครบแล้ว */
+async function settled(what){await flush();if(Object.keys(pend).length)await flush();if(!unsaved())return true;
+ if(what)toast(clashes().length?`มีข้อความที่แก้ชนกับอีกเครื่อง กรุณาเลือกก่อน${what}`:`ยังบันทึกไม่ครบ จึงยัง${what}ไม่ได้`);return false}
+function dropPend(){Object.keys(pend).forEach(k=>{clearTimeout(pend[k].t);delete pend[k]});failed.clear();[ent,srv].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));setSave()}
 window.addEventListener('online',()=>flush());
-window.addEventListener('beforeunload',e=>{if(Object.keys(pend).length||failed.size||flying){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
+
+/* key: i=เรื่องในวาระ m=การประชุม f=ข้อสั่งการ · ช่องของวาระ 3 ใช้ชื่อ fnotes.<รหัส>.<ช่อง> */
+const FLD={i:['sec','title','by','type','min','unit','bg','prob','sol','req','bud','files','sum','res','rt','acts'],m:['no','date','start','end','place','deadline','recorder','recPos','members'],f:['committee','from','topic','task','owner','due','status','upd']};
+/* ข้อความมติกับปุ่มมติเป็นคู่กัน: ช่องหนึ่งชน อีกช่องต้องรอด้วย ไม่บันทึกแยกกัน */
+const held=(e,f)=>f in e.c||f==='rt'&&'res'in e.c||f==='res'&&'rt'in e.c;
+const gv=(o,f)=>{const p=f.split('.');return p.length>1?(fnotes(o)[p[1]]||{})[p[2]]??'':o[f]??''};
+const sv=(o,f,v)=>{const p=f.split('.');if(p.length>1){const n=fnotes(o);(n[p[1]]=n[p[1]]||{})[p[2]]=v}else o[f]=v};
+const flds=(k,o)=>k==='m'?[...FLD.m,...Object.entries(fnotes(o)).flatMap(([i,n])=>Object.keys(n).map(f=>`fnotes.${i}.${f}`))]:FLD[k];
+const own=e=>e?[...new Set([...e.d,...e.fl,...Object.keys(e.c)])]:[];
+/* รับข้อมูลจากหลังบ้าน: จำไว้เป็นค่าอ้างอิง ยกเว้นช่องที่ผู้ใช้กำลังแก้ค้าง ให้คงข้อความของผู้ใช้ */
+function adopt(k,o){const key=k+o.id,e=ent[key],keep=own(e),s=srv[key]=keep.length?(srv[key]||{}):{};
+ flds(k,o).forEach(f=>{if(!keep.includes(f))s[f]=[clone(gv(o,f))]});
+ if(e){if(e.o!==o)keep.forEach(f=>sv(o,f,gv(e.o,f)));e.o=o}return o}
+const SEND={
+ i:(o,d,fs,base)=>S.role==='dir'&&has('dir')&&fs.every(f=>f==='res'||f==='rt')?api('saveResolution',{id:o.id,meetingId:o.meetingId,res:gv(o,'res'),rt:gv(o,'rt'),base:{res:srv['i'+o.id]?.res||[''],rt:srv['i'+o.id]?.rt||[''],...base}}):api('saveItem',{item:{id:o.id,meetingId:o.meetingId,...d},rec:1,base}),
+ f:(o,d,fs,base)=>api('saveFollow',{follow:{id:o.id,...d},base}),
+ m:(o,d,fs,base)=>{const m={id:o.id};fs.forEach(f=>{const p=f.split('.');if(p.length<2)m[f]=d[f];else if(!gas110())m.fnotes=clone(fnotes(o));else{const n=m.fnotes=m.fnotes||{};(n[p[1]]=n[p[1]]||{})[p[2]]=d[f]}});return api('saveMeeting',{meeting:m,base})}};
+function edit(k,o,fs,ms){const key=k+o.id,e=ent[key]=ent[key]||{k,d:new Set(),fl:new Set(),c:{}};e.o=o;fs.forEach(f=>e.d.add(f));stash(key);later(key,()=>push(key),ms)}
+async function push(key){const e=ent[key];if(!e)return;const fs=[...e.d].filter(f=>!held(e,f));if(!fs.length)return;
+ const d={},s=srv[key],base={};fs.forEach(f=>{d[f]=clone(gv(e.o,f));e.d.delete(f);e.fl.add(f);if(s)base[f]=s[f]=s[f]||['']});
+ try{await SEND[e.k](e.o,d,fs,base);
+  fs.forEach(f=>{e.fl.delete(f);if(s)s[f]=[d[f]]});if(!own(e).length)delete ent[key];stash(key)}
+ catch(x){fs.forEach(f=>{e.fl.delete(f);e.d.add(f);if(x.net&&s)s[f]=[...s[f],d[f]].slice(-20)});
+  if(x.conflict)clash(key,x.conflict,fs);stash(key);if(!x.conflict)throw x}}
+/* เช็คชื่อพร้อมกัน 2 เครื่อง: รวมให้เองเมื่อแก้คนละคน */
+function mergeMem(b,mine,th){const id=x=>x.n+'|'+(x.g?1:0),S1=x=>JSON.stringify([x.p||'',x.st||'',x.why||'']),mp=l=>new Map(l.map(x=>[id(x),x]));
+ const B=mp(b||[]),M=mp(mine),T=mp(th);if([[B,b||[]],[M,mine],[T,th]].some(([m,l])=>m.size!==l.length))return null;
+ const out=[];for(const [k,t] of T){const m=M.get(k),o=B.get(k);if(!m){if(o&&S1(o)!==S1(t))return null;if(!o)out.push(t);continue}
+  if(!o||S1(m)===S1(o)||S1(m)===S1(t))out.push(!o&&S1(m)!==S1(t)?null:t);else if(S1(t)===S1(o))out.push(m);else return null}
+ if(out.includes(null))return null;for(const [k,m] of M)if(!T.has(k)){const o=B.get(k);if(!o)out.push(m);else if(S1(o)!==S1(m))return null}
+ return out}
+function clash(key,c,fs){const e=ent[key],s=srv[key];let mem=false;
+ Object.entries(c).forEach(([f,v])=>{if(f==='members'){const r=mergeMem(s.members[0],e.o.members,v);if(r){e.o.members=r;s.members=[v];mem=true;return}}e.c[f]=v});
+ if(fs.some(f=>f in c)&&[...e.d].some(f=>!held(e,f)))later(key,()=>push(key),10);
+ if(mem&&!$('.lv')){toast('อีกเครื่องแก้รายชื่อพร้อมกัน ระบบรวมให้แล้ว');render()}
+ if(clashes().length)toast('มีคนแก้ข้อความเดียวกันจากอีกเครื่อง ข้อความของท่านยังอยู่');setSave()}
+const mergeTxt=(f,mine,th)=>{if(Array.isArray(th))return[...th,...mine.filter(a=>!th.some(b=>txt(f,[a])===txt(f,[b])))];
+ mine=String(mine);th=String(th);return th.includes(mine)?th:mine.includes(th)?mine:th.trimEnd()+'\n'+mine};
+function settle(key,f,how){const e=ent[key];if(!e||!(f in e.c))return;const s=srv[key]=srv[key]||{};
+ for(const x of f==='res'&&('rt'in e.c||e.d.has('rt'))?['res','rt']:[f]){const th=x in e.c?e.c[x]:s[x]?.[0]??'';s[x]=[clone(th)];delete e.c[x];
+  if(how==='theirs'){sv(e.o,x,clone(th));e.d.delete(x)}else{e.d.add(x);if(how==='both')sv(e.o,x,x==='rt'?th:mergeTxt(x,gv(e.o,x),th))}}
+ if(e.d.size)later(key,()=>push(key),10);else if(!own(e).length)delete ent[key];stash(key);setSave()}
+function forget(key){if(pend[key]){clearTimeout(pend[key].t);delete pend[key]}failed.delete(key);delete ent[key];stash(key);setSave()}
+
+/* สำเนาข้อความที่ยังไม่บันทึกในเครื่องนี้ */
+const TAB=(()=>{try{return sessionStorage.rktab||(sessionStorage.rktab=nid())}catch(e){return nid()}})(),dk=k=>`rkd|${S.user?.email||LE}|${k}`;
+function stash(key){if(DEMO||!(S.user||LE))return;const e=ent[key],fs=own(e);try{if(!fs.length)return localStorage.removeItem(dk(key));
+  const f={},b={};fs.forEach(x=>{f[x]=gv(e.o,x);b[x]=(srv[key]||{})[x]||['']});
+  localStorage.setItem(dk(key),JSON.stringify({k:e.k,id:e.o.id,mid:e.o.meetingId||'',n:nameOf(e.k,e.o),f,b,t:Date.now(),tab:TAB}))}catch(x){}}
+function restore(){if(DEMO||!gas110())return;const pre=dk('');let n=0;
+ try{Object.keys(localStorage).filter(k=>k.startsWith('rkd|')).forEach(lk=>{let d;try{d=JSON.parse(localStorage.getItem(lk))}catch(e){}
+  if(!d||Date.now()-d.t>7*864e5){localStorage.removeItem(lk);return}
+  const key=lk.slice(pre.length);if(!lk.startsWith(pre)||ent[key]||d.tab!==TAB&&Date.now()-d.t<30000)return;
+  const o=(d.k==='i'?itById(d.id):d.k==='f'?S.follows.find(x=>x.id===d.id):S.m?.id===d.id?S.m:null)||{id:d.id,meetingId:d.mid,_n:d.n};
+  const fs=Object.keys(d.f).filter(f=>JSON.stringify(gv(o,f))!==JSON.stringify(d.f[f]));if(!fs.length){localStorage.removeItem(lk);return}
+  const s=srv[key]=srv[key]||{};fs.forEach(f=>{s[f]=d.b[f]||[''];sv(o,f,d.f[f])});edit(d.k,o,fs,10);n++})}catch(e){}
+ if(n)toast(`กู้ข้อความที่ยังไม่ได้บันทึก ${n} รายการ กำลังบันทึกให้`)}
+
+/* หน้าต่าง "ยังไม่ได้บันทึก": เปรียบเทียบของฉันกับของอีกเครื่อง */
+const LAB={sec:'ระเบียบวาระที่',committee:'คณะกรรมการ',from:'จากการประชุมครั้งที่',title:'ชื่อเรื่อง',by:'ผู้นำเสนอ',type:'ประเภท',min:'เวลานำเสนอ',unit:'หน่วยงาน',bg:'ที่มาและความสำคัญ',prob:'ปัญหา / ข้อเท็จจริง',sol:'แนวทาง / แผนดำเนินการ',req:'สิ่งที่ขอให้ที่ประชุม',bud:'งบประมาณ',files:'ไฟล์แนบ',sum:'สาระสำคัญ / การอภิปราย',res:'มติที่ประชุม',rt:'ปุ่มมติ',acts:'ข้อสั่งการ',no:'ครั้งที่',date:'วันที่ประชุม',start:'เวลาเริ่ม',end:'เวลาเลิก',place:'สถานที่',deadline:'วันปิดรับเรื่อง',recorder:'ผู้จดรายงาน',recPos:'ตำแหน่งผู้จด',members:'รายชื่อผู้เข้าประชุม',topic:'เรื่อง',task:'ข้อสั่งการ',owner:'ผู้รับผิดชอบ',due:'กำหนดเสร็จ',status:'สถานะ',upd:'ความคืบหน้า'};
+const lab=f=>LAB[f.split('.').pop()]||f;
+const nameOf=(k,o)=>o._n||(k==='m'?`การประชุม ${o.no?mLabel(o):''}`:k==='f'?o.topic:o.title)||'';
+const txt=(f,v)=>Array.isArray(v)?v.map(x=>f==='members'?[x.n,x.st,x.why].filter(Boolean).join(' · '):f==='files'?fnm(x):[x.task,x.owner,okd(x.due)?shd(x.due):''].filter(Boolean).join(' · ')).join('\n'):String(v??'');
+const dif=(a,b)=>{const w=t=>SEG?[...SEG.segment(t)].map(x=>x.segment):t.split(/(\s+)/),A=w(a),B=w(b);let i=0,j=0;while(i<A.length&&i<B.length&&A[i]===B[i])i++;while(j<A.length-i&&j<B.length-i&&A[A.length-1-j]===B[B.length-1-j])j++;
+ const m=A.slice(i,A.length-j).join('');return esc(A.slice(0,i).join(''))+(m?`<mark>${esc(m)}</mark>`:'')+esc(A.slice(A.length-j).join(''))};
+function openUnsaved(){const C=clashes(),bad=[...failed].filter(([k])=>ent[k]);if(!C.length&&!bad.length){closeM();return}
+ openM(`<h3>ข้อความที่ยังไม่ได้บันทึก</h3>${C.length?'<p class="hint" style="margin:0">มีคนแก้ข้อความเดียวกันจากอีกเครื่อง ส่วนที่ต่างกันมีแถบสี เลือกว่าจะเก็บแบบไหน ถ้ายังไม่เลือก ข้อความของท่านจะยังอยู่ในเครื่องนี้</p>':''}
+ ${C.map(([k,f])=>{const e=ent[k],a=txt(f,gv(e.o,f)),b=txt(f,e.c[f]);return`<div class="clash"><b>${esc(nameOf(e.k,e.o))}</b> <span class="hint">${esc(lab(f))}</span><div class="grid2"><div><span class="hint">ของฉัน</span><p>${dif(a,b)||'(ว่าง)'}</p></div><div><span class="hint">ของอีกเครื่อง (ล่าสุดในระบบ)</span><p>${dif(b,a)||'(ว่าง)'}</p></div></div>
+  <div class="row"><button class="btn pri sm" data-mact="cf" data-k="${esc(k)}" data-f="${esc(f)}" data-h="mine">ใช้ของฉัน</button><button class="btn sm" data-mact="cf" data-k="${esc(k)}" data-f="${esc(f)}" data-h="theirs">ใช้ของอีกเครื่อง</button>${['sum','res','upd','acts','bg','prob','sol','req','task'].includes(f.split('.').pop())?`<button class="btn sm" data-mact="cf" data-k="${esc(k)}" data-f="${esc(f)}" data-h="both">เก็บทั้งสองข้อความ</button>`:''}</div></div>`}).join('')}
+ ${bad.map(([k,x])=>{const e=ent[k],t=own(e).filter(f=>f!=='rt').map(f=>`${lab(f)}: ${txt(f,gv(e.o,f))}`).join('\n');return`<div class="clash"><b>${esc(nameOf(e.k,e.o))}</b><p class="err" style="margin:4px 0">${esc(x.msg)}</p><textarea readonly>${esc(t)}</textarea><div class="row"><button class="btn sm" data-mact="cfretry">ลองบันทึกอีกครั้ง</button><button class="btn sm bad" data-mact="cfdrop" data-k="${esc(k)}">ทิ้งข้อความนี้</button></div></div>`}).join('')}
+ <div class="row"><button class="btn" data-act="close">ปิด เลือกทีหลัง</button></div>`,true)}
+/* ฟอร์มในหน้าต่าง: อีกเครื่องแก้เรื่องนี้ระหว่างที่เปิดฟอร์มอยู่ */
+function formClash(host,c,ids){host.querySelector('.fclash')?.remove();const d=document.createElement('div');d.className='tip fclash';
+ d.innerHTML=`<b>มีคนแก้เรื่องนี้จากอีกเครื่องขณะที่ท่านเปิดหน้านี้อยู่ จึงยังไม่ได้บันทึก</b>${Object.entries(c).filter(([f])=>ids[f]).map(([f,v])=>`<p style="margin:6px 0 0"><span class="hint">${esc(lab(f))} (ล่าสุดในระบบ)</span><br>${esc(txt(f,v))||'(ว่าง)'}</p>`).join('')}<div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="fcuse">เปลี่ยนเป็นข้อมูลล่าสุดในระบบ</button><span class="hint">หรือกดบันทึกอีกครั้งเพื่อใช้ข้อความของท่าน</span></div>`;
+ host.prepend(d);d.scrollIntoView({block:'nearest'});return new Promise(r=>d.querySelector('#fcuse').addEventListener('click',()=>{d.remove();r()}))}
 
 /* ================= derived ================= */
 const curItems=()=>S.items.filter(i=>!S.m||i.meetingId===S.m.id);
@@ -418,7 +511,7 @@ const mLabel=m=>`${(S.committees.find(c=>c.name===m.committee)||{}).short||m.com
 function step(){const m=S.m;if(!m)return 1;const r=m.review;if(r==='approved')return 6;if(r!=='draft')return 5;if(curItems().some(i=>i.sum||i.res))return 4;if(m.sent==='Y')return 3;return TODAY>m.deadline?2:1}
 
 /* ================= UI helpers ================= */
-let tmr;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>e.classList.remove('on'),3200)}
+let tmr;function toast(t,ms=3200){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>e.classList.remove('on'),ms)}
 let mTouched=false;
 function openM(h,wide){mTouched=false;$('#mbody').className='mbox'+(wide?' wide':'');$('#mbody').innerHTML=h;$('#modal').hidden=false;const f=$('#mbody').querySelector('input,select,textarea');if(f)f.focus()}
 function closeM(){$('#modal').hidden=true}
@@ -575,7 +668,7 @@ const V={};
 const noMeeting=()=>`<div class="card empty"><p>ยังไม่มีการประชุมในระบบ</p>${canSec()?`<button class="btn pri" data-act="newmtg">+ สร้างการประชุมใหม่</button>`:''}</div>`;
 
 V.dash=()=>{const m=S.m;if(!m)return noMeeting();const days=Math.round((pd(m.date)-pd(TODAY))/864e5),cur=step();
- const over=S.follows.filter(f=>fstat(f)==='เกินกำหนด').length,open=S.follows.filter(f=>fstat(f)!=='เสร็จแล้ว').length;
+ const fc=S.follows.filter(f=>f.committee===m.committee),over=fc.filter(f=>fstat(f)==='เกินกำหนด').length,open=fc.filter(f=>fstat(f)!=='เสร็จแล้ว').length;
  const ST=['เปิดรับเรื่องจากหน่วยงาน','ปิดรับ จัดทำ Agenda','ส่งลิงก์ Agenda','ประชุม บันทึกมติ','ผอ. ตรวจ อนุมัติ','แจ้งเวียน ติดตามผล'];
  const TODO={1:`ตรวจเรื่องใน <b>กล่องรอคัดกรอง</b> ที่หน้า "วาระการประชุม" ถ้าข้อมูลไม่ครบ (ไม่มีตัวเลขปัญหา หรือไม่ระบุสิ่งที่ขอ) ให้กด "ส่งกลับแก้ไข" ก่อนวันปิดรับ ${shd(m.deadline)}`,
   2:`จัดวาระให้เรียบร้อย ตรวจว่าทุกเรื่องมีไฟล์แนบ แล้วกด <b>"ส่ง Agenda ให้กรรมการ"</b> ระบบจะสร้างข้อความพร้อมลิงก์ Drive ให้คัดลอกไปส่งกลุ่ม LINE`,
@@ -587,7 +680,13 @@ V.dash=()=>{const m=S.m;if(!m)return noMeeting();const days=Math.round((pd(m.dat
  ${isDir()&&m.review!=='approved'?`<div class="row"><button class="btn pri" data-act="go" data-to="submit">+ ผอ. เสนอเรื่องเข้าวาระ</button><span class="hint">เข้าวาระทันที ไม่ต้องผ่านการคัดกรอง</span></div>`:''}
  <div class="kpis"><div class="kpi"><b>${curItems().filter(i=>i.st==='agenda').length}</b><span>เรื่องในระเบียบวาระ</span></div><div class="kpi"><b style="color:var(--warn)">${inbox().length}</b><span>เรื่องรอคัดกรอง</span></div><div class="kpi"><b style="color:var(--bad)">${over}</b><span>ข้อสั่งการเกินกำหนด (จาก ${open} เรื่องค้าง)</span></div><div class="kpi"><b style="font-size:22px;padding:6px 0">${stag(RVS[m.review]||'-')}</b><span>สถานะรายงานการประชุม</span></div></div>
  <div class="card"><h3>ขั้นตอนของการประชุมครั้งนี้</h3><div class="steps">${ST.map((t,i)=>`<div class="step ${i+1<cur?'done':i+1===cur?'cur':''}">${i+1}. ${t}</div>`).join('')}</div>
- ${canSec()?`<div class="tip" style="margin-top:16px"><b>สิ่งที่ต้องทำต่อไป:</b> ${TODO[cur]}</div>`:''}</div>`};
+ ${canSec()?`<div class="tip" style="margin-top:16px"><b>สิ่งที่ต้องทำต่อไป:</b> ${TODO[cur]}</div>`:''}</div>${overviewHTML()}`};
+
+/* ภาพรวมทุกการประชุมและทุกหน่วยงาน — เฉพาะผู้ดูแลระบบ ดูอย่างเดียว */
+const overviewHTML=()=>{if(S.role!=='admin'||!S.overview)return'';const O=S.overview,n=(l,f)=>l.filter(f).length,z=v=>v||'<span class="hint">0</span>';
+ const us=[...new Set([...S.units,...O.map(i=>i.unit),...S.follows.map(f=>f.owner)])].filter(u=>u&&u!=='-').map(u=>{const l=O.filter(i=>i.unit===u),f=S.follows.filter(x=>x.owner===u).map(fstat);return{u,a:l.length,w:n(l,i=>i.st==='inbox'),r:n(l,i=>i.st==='returned'),g:n(f,x=>x!=='เสร็จแล้ว'),o:n(f,x=>x==='เกินกำหนด')}}).filter(x=>x.a||x.g).sort((a,b)=>b.o-a.o||b.w-a.w||b.g-a.g);
+ return`<div class="card scroll" id="ov"><h3>ภาพรวมทุกการประชุม (${S.meetings.length})</h3><table class="stack"><thead><tr><th>การประชุม</th><th>วันที่</th><th>สถานะรายงาน</th><th>ในวาระ</th><th>รอคัดกรอง</th><th>ส่งกลับ</th><th>ยังไม่มีมติ</th><th></th></tr></thead><tbody>${S.meetings.map(m=>{const l=O.filter(i=>i.meetingId===m.id);return`<tr><td><b>${esc(mLabel(m))}</b><div class="meta">${esc(m.committee)}</div></td><td style="white-space:nowrap">${shd(m.date)}</td><td>${stag(RVS[m.review]||'-')}</td><td>${z(n(l,i=>i.st==='agenda'))}</td><td>${z(n(l,i=>i.st==='inbox'))}</td><td>${z(n(l,i=>i.st==='returned'))}</td><td>${z(n(l,i=>i.noRes))}</td><td style="white-space:nowrap"><button class="btn sm" data-act="ovgo" data-id="${m.id}" data-to="agenda">วาระ</button> <button class="btn sm" data-act="ovgo" data-id="${m.id}" data-to="review">รายงาน</button></td></tr>`}).join('')}</tbody></table></div>
+ <div class="card scroll"><h3>ภาพรวมตามหน่วยงาน</h3>${us.length?`<table class="stack"><thead><tr><th>หน่วยงาน</th><th>เรื่องทั้งหมด</th><th>รอคัดกรอง</th><th>ส่งกลับแก้ไข</th><th>ข้อสั่งการค้าง</th><th>เกินกำหนด</th></tr></thead><tbody>${us.map(x=>`<tr><td>${esc(x.u)}</td><td>${z(x.a)}</td><td>${z(x.w)}</td><td>${z(x.r)}</td><td>${z(x.g)}</td><td>${x.o?`<b style="color:var(--bad)">${x.o}</b>`:z(0)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">ยังไม่มีข้อมูล</p>'}</div>`};
 
 V.agenda=()=>{const m=S.m;if(!m)return noMeeting();const ed=canSec()&&!locked(),dis=ed?'':'disabled',box=inbox();
  let h=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ข้อมูลการประชุม</h3>${canSec()?`<button class="btn sm" data-act="newmtg">+ สร้างการประชุมใหม่</button>`:''}</div><div class="grid3">
@@ -717,7 +816,7 @@ function bootScreen(){document.title='จอกลาง · ผู้ช่ว�
 /* ฟอร์มเพิ่ม/แก้เรื่อง — มีช่องรายละเอียดและไฟล์ครบเหมือนที่หน่วยงานส่ง */
 let FF={files:[],add:[]};
 const ffChips=()=>fileChips([...FF.files,...FF.add.map(f=>({name:f.name}))],true);
-function itemForm(it,mode){FF={files:clone(it.files||[]),add:[]};const ta=(id,t,v,ph)=>`<label>${t}<textarea id="${id}" maxlength="5000" placeholder="${ph}">${esc(v)}</textarea></label>`;
+function itemForm(it,mode){FF={files:clone(it.files||[]),add:[],was:it.id?clone(it):null,base:it.id?clone(srv['i'+it.id]||{}):{},made:false};const ta=(id,t,v,ph)=>`<label>${t}<textarea id="${id}" maxlength="5000" placeholder="${ph}">${esc(v)}</textarea></label>`;
  openM(`<h3>${mode==='edit'?'แก้ไขเรื่องในวาระ':mode==='off'?'เรื่องนอกวาระ':'เพิ่มเรื่องในวาระ'}</h3><label>ชื่อเรื่อง<input id="et" value="${esc(it.title)}" placeholder="เช่น แจ้งกำหนดการซ้อมแผนอัคคีภัย"></label>
  ${mode==='off'?'':`<label>ระเบียบวาระที่<select id="es">${[1,2,4,5,6].map(s=>`<option value="${s}" ${s===+it.sec?'selected':''}>${s} ${SEC[s]}</option>`).join('')}</select></label>`}
  <div class="grid3"><label>หน่วยงาน<select id="eu">${[...new Set([it.unit||'','ผู้อำนวยการ','เลขานุการ',...S.units])].map(u=>`<option value="${esc(u)}" ${u===(it.unit||'')?'selected':''}>${esc(u)||'-'}</option>`).join('')}</select></label><label>ผู้นำเสนอ<input id="eb" value="${esc(it.by)}"></label><label>เวลานำเสนอ (นาที)<input id="em1" type="number" min="1" value="${+it.min||5}"></label></div>
@@ -735,27 +834,28 @@ const resEditor=()=>{const m=S.m;if(!canDir()||m.review==='approved')return'';
  for(let s=1;s<=6;s++){if(s===3){h+=repFollows().map((f,i)=>`<div class="mi"><h4>3.${i+1} ${esc(f.topic)}</h4><textarea data-dfn="${f.id}" aria-label="มติวาระ 3.${i+1}" placeholder="เว้นว่าง = ที่ประชุมรับทราบ">${esc(f.res)}</textarea></div>`).join('');continue}
   h+=secItems(s).map((x,i)=>`<div class="mi"><h4>${s}.${i+1} ${esc(x.title)}${x.res?'':' <span class="tag bad">ยังไม่มีมติ</span>'}</h4><div class="chips">${Object.keys(RES).map(k=>`<button class="chip ${x.rt===k?'on':''}" data-act="dres" data-id="${x.id}" data-k="${k}">${k}</button>`).join('')}</div><textarea data-dit="${x.id}" aria-label="มติวาระ ${s}.${i+1}" placeholder="ข้อความมติที่ประชุม">${esc(x.res)}</textarea></div>`).join('')}
  return`<details class="card" data-k="dres"><summary style="font-size:17px;font-weight:600">แก้ไขมติการประชุม</summary><p class="hint">บันทึกอัตโนมัติ ตัวอย่างรายงานด้านล่างเปลี่ยนตาม — ถ้าเลขากำลังจดอยู่ ให้รอส่งตรวจก่อน</p>${h||'<p class="hint">ยังไม่มีเรื่องในวาระ</p>'}</details>`};
-const saveRes=it=>later('r'+it.id,()=>api('saveResolution',{id:it.id,res:it.res,rt:it.rt}));
+const saveRes=it=>edit('i',it,['res','rt']);
 const repaint=()=>{const p=$('#paper');if(p)p.innerHTML=blocksHTML(minutesBlocks())};
-V.review=()=>{const m=S.m;if(!m)return noMeeting();const dir=canDir(),ap=m.review==='approved';
+V.review=()=>{const m=S.m;if(!m)return noMeeting();const dir=canDir(),ap=m.review==='approved';const only=isAdmin()&&!has('dir');
  const its=[];for(let s=1;s<=6;s++)if(s!==3)secItems(s).forEach((x,i)=>its.push(`${s}.${i+1} ${x.title}`));
  const miss=curItems().filter(x=>x.st==='agenda'&&!x.res).length;
- return`<div class="rv"><div style="display:grid;gap:14px;min-width:0">${resEditor()}<div class="paper" id="paper">${ap?`<div class="stamp">อนุมัติ<small>${esc(thn(shd(m.approvedAt)))}</small></div>`:''}${blocksHTML(minutesBlocks())}</div></div>
+ return`<div class="rv"><div style="display:grid;gap:14px;min-width:0">${dir&&m.review==='pending'?`<div class="tip rvjump">รายงานนี้รอ ผอ. อนุมัติ อ่านแล้วกดปุ่มท้ายรายงาน<button class="btn pri" data-act="toapprove">ไปที่ปุ่มอนุมัติ</button></div>`:''}${resEditor()}<div class="paper" id="paper">${ap?`<div class="stamp">อนุมัติ<small>${esc(thn(shd(m.approvedAt)))}</small></div>`:''}${blocksHTML(minutesBlocks())}</div></div>
  <div class="side"><div class="card"><h3>สถานะ</h3><p style="margin:0 0 8px">${stag(RVS[m.review])}</p>${ap?`<p class="hint" style="margin:0">อนุมัติโดย ${esc(m.approvedBy)} เมื่อ ${esc(m.approvedAt)}</p>`:miss?`<p class="hint" style="margin:0">ยังไม่มีมติ ${miss} วาระ</p>`:`<p class="hint" style="margin:0">ทุกวาระมีมติครบ</p>`}</div>
+ ${only&&m.review!=='draft'?`<div class="tip">บัญชีผู้ดูแลระบบไม่มีสิทธิ์อนุมัติ ส่งกลับ หรือปลดล็อกรายงาน ต้องเป็นบัญชีที่มีบทบาท ผอ.</div>`:''}
  ${dir&&m.review==='pending'?`<div class="card"><h3>ความเห็น ผอ.</h3><label>วาระ<select id="cmi"><option>ภาพรวม</option>${its.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label><label style="margin-top:8px">ข้อความ<textarea id="cmt" placeholder="เช่น แก้ถ้อยคำมติวาระ 5.1 ให้ระบุระยะเวลา 3 เดือน"></textarea></label>
   <div class="row" style="margin-top:10px"><button class="btn ok" data-act="approve">อนุมัติรายงาน</button><button class="btn bad" data-act="return">ส่งกลับแก้ไข</button></div></div>`:''}
  ${dir&&(m.review==='draft'||m.review==='returned')?`<div class="tip">รายงานยังไม่ถูกส่งมาให้ตรวจ — ผู้ช่วยเลขากด "ส่งให้ ผอ. ตรวจ" ที่หน้าบันทึกการประชุม</div>`:''}
  ${!dir&&m.review==='returned'?`<button class="btn pri wide" data-act="go" data-to="minutes">ไปแก้ไขที่หน้าบันทึกการประชุม</button>`:''}
  ${S.comments.length?`<div class="card"><h3>ความเห็นที่ผ่านมา</h3><div class="fcol">${S.comments.map(n=>`<div class="cm"><b>${esc(n.item)}</b> — ${esc(n.text)}<br><span class="hint">${esc(n.by)} · ${esc(n.at)}</span></div>`).join('')}</div></div>`:''}
- ${ap&&(isAdmin()||dir&&gas19())?`<div class="card"><h3>แก้ไขรายงานที่อนุมัติแล้ว</h3><button class="btn bad wide" data-act="reopen">ปลดล็อกรายงานเพื่อแก้ไข</button><p class="hint" style="margin:8px 0 0">${isAdmin()?'สถานะกลับเป็น "ยังไม่ส่งตรวจ" ต้องให้ ผอ. อนุมัติใหม่':'แก้ที่หน้าบันทึกการประชุม แล้วกลับมากดอนุมัติใหม่'}</p></div>`:''}
+ ${ap&&dir&&gas19()?`<div class="card"><h3>แก้ไขรายงานที่อนุมัติแล้ว</h3><button class="btn bad wide" data-act="reopen">ปลดล็อกรายงานเพื่อแก้ไข</button><p class="hint" style="margin:8px 0 0">แก้ที่หน้าบันทึกการประชุม แล้วกลับมากดอนุมัติใหม่</p></div>`:''}
  <div class="card"><h3>ไฟล์รายงาน</h3><button class="btn ${ap?'pri':''} wide" data-act="dlmin">ดาวน์โหลด Word (.docx)</button><p class="hint" style="margin:8px 0 0">${ap?'ฉบับอนุมัติแล้ว':'ก่อนอนุมัติจะได้ฉบับ (ร่าง)'} · TH SarabunIT๙ 16 pt · ตัวเลขไทย · ระยะขอบตามระเบียบงานสารบรรณ · ตัดคำภาษาไทยเต็มบรรทัด ไม่มีขีดเส้นแดงใต้คำ</p></div></div></div>`};
 
 V.follow=()=>{let fl=S.follows.map(f=>({...f,s:fstat(f)}));
  if(S.role==='unit')fl=fl.filter(f=>inMine(f.owner));
  const cnt=k=>fl.filter(f=>k==='all'||f.s===k).length,show=fl.filter(f=>S.ffil==='all'||f.s===S.ffil).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
- return`${S.role==='unit'?`<div class="tip">ข้อสั่งการของ <b>${myUnits().map(esc).join(', ')}</b> — อัปเดตความคืบหน้าที่ช่องด้านขวา เลขาจะนำไปรายงานในวาระที่ 3 ของการประชุมครั้งถัดไป</div>`:`<div class="row" style="justify-content:space-between"><p class="hint" style="margin:0">${S.m?'ข้อสั่งการของ '+esc(S.m.committee):''}</p>${canSec()&&S.m?`<button class="btn pri sm" data-act="fladd">+ เพิ่มเรื่องที่ต้องติดตาม</button>`:''}</div>`}
+ return`${S.role==='unit'?`<div class="tip">ข้อสั่งการของ <b>${myUnits().map(esc).join(', ')}</b> — อัปเดตความคืบหน้าที่ช่องด้านขวา เลขาจะนำไปรายงานในวาระที่ 3 ของการประชุมครั้งถัดไป</div>`:`<div class="row" style="justify-content:space-between"><p class="hint" style="margin:0">${S.role==='admin'&&S.overview?'ข้อสั่งการของทุกคณะกรรมการ':S.m?'ข้อสั่งการของ '+esc(S.m.committee):''}</p>${canSec()&&S.m?`<button class="btn pri sm" data-act="fladd">+ เพิ่มเรื่องที่ต้องติดตาม</button>`:''}</div>`}
  <div class="chips">${[['all','ทั้งหมด'],['กำลังดำเนินการ','กำลังดำเนินการ'],['เกินกำหนด','เกินกำหนด'],['เสร็จแล้ว','เสร็จแล้ว']].map(([k,t])=>`<button class="chip ${S.ffil===k?'on':''}" data-act="ffil" data-k="${k}">${t} (${cnt(k)})</button>`).join('')}</div>
- <div class="card scroll">${show.length?`<table class="stack"><thead><tr><th>ครั้งที่</th><th>เรื่อง / ข้อสั่งการ</th><th>ผู้รับผิดชอบ</th><th>กำหนดเสร็จ</th><th>สถานะ</th><th>ความคืบหน้า</th>${canSec()?'<th></th>':''}</tr></thead><tbody>${show.map(f=>`<tr><td>${esc(f.from)}</td><td><b>${esc(f.topic)}</b><br>${esc(f.task)}</td><td>${esc(f.owner)}</td><td style="white-space:nowrap">${shd(f.due)}</td><td><select data-fl="${f.id}" data-f="status" aria-label="สถานะ">${['กำลังดำเนินการ','เสร็จแล้ว'].map(o=>`<option ${o===f.status?'selected':''}>${o}</option>`).join('')}</select><div style="margin-top:4px">${stag(f.s)}</div></td><td><input data-fl="${f.id}" data-f="upd" value="${esc(f.upd)}" placeholder="อัปเดตความคืบหน้า"></td>${canSec()?`<td><button class="btn sm" data-act="fledit" data-id="${f.id}">แก้ไข</button></td>`:''}</tr>`).join('')}</tbody></table>`:`<p class="empty">ไม่มีข้อสั่งการในกลุ่มนี้</p>`}</div>`};
+ <div class="card scroll">${show.length?`<table class="stack"><thead><tr><th>ครั้งที่</th><th>เรื่อง / ข้อสั่งการ</th><th>ผู้รับผิดชอบ</th><th>กำหนดเสร็จ</th><th>สถานะ</th><th>ความคืบหน้า</th>${canSec()?'<th></th>':''}</tr></thead><tbody>${show.map(f=>`<tr><td>${esc(f.from)}${S.role==='admin'&&S.overview&&S.committees.length>1?`<div class="meta">${esc((S.committees.find(c=>c.name===f.committee)||{}).short||f.committee)}</div>`:''}</td><td><b>${esc(f.topic)}</b><br>${esc(f.task)}</td><td>${esc(f.owner)}</td><td style="white-space:nowrap">${shd(f.due)}</td><td><select data-fl="${f.id}" data-f="status" aria-label="สถานะ">${['กำลังดำเนินการ','เสร็จแล้ว'].map(o=>`<option ${o===f.status?'selected':''}>${o}</option>`).join('')}</select><div style="margin-top:4px">${stag(f.s)}</div></td><td><input data-fl="${f.id}" data-f="upd" value="${esc(f.upd)}" placeholder="อัปเดตความคืบหน้า"></td>${canSec()?`<td><button class="btn sm" data-act="fledit" data-id="${f.id}">แก้ไข</button></td>`:''}</tr>`).join('')}</tbody></table>`:`<p class="empty">ไม่มีข้อสั่งการในกลุ่มนี้</p>`}</div>`};
 
 const blankF=()=>({id:'',nid:nid(),meetingId:'',by:'',type:'พิจารณา',title:'',bg:'',prob:'',sol:'',req:'',bud:'',min:'10',files:[],newFiles:[],unit:'',sec:'1',dest:''});
 let F=blankF();
@@ -791,8 +891,8 @@ V.submit=()=>{const om=openMtgs();if(isDir())F.type=String(F.sec)==='5'?'พิ�
  <div class="card"><h3>เรื่องที่${isDir()?'ผู้อำนวยการ':S.role==='unit'?'หน่วยงานของฉัน':''}เสนอ</h3>${mine.length?`<table class="stack"><thead><tr><th>เรื่อง</th><th>การประชุม</th><th>สถานะ</th><th></th></tr></thead><tbody>${mine.map(x=>`<tr><td>${esc(x.title)}${S.role==='unit'&&myUnits().length>1?`<div class="meta">${esc(x.unit)}</div>`:''}${x.st==='returned'&&x.note?`<div class="note">ต้องแก้: ${esc(x.note)}</div>`:''}</td><td>${esc(x.mtg||mLabelById(x.meetingId))}</td><td>${stag(IST[x.st]||x.st)}</td><td>${(isDir()&&S.meetings.find(m=>m.id===x.meetingId)?.review!=='approved')||x.st!=='agenda'&&(S.role==='unit'||x.st==='returned')?`<button class="btn sm" data-act="fedit" data-id="${x.id}">แก้ไข</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="empty">ยังไม่มีเรื่องที่เสนอ</p>`}</div>`};
 const mLabelById=id=>{const m=S.meetings.find(x=>x.id===id);return m?mLabel(m):''};
 
-V.setup=()=>`${isAdmin()?`<div class="tip"><b>ผู้ดูแลระบบ:</b> เห็นทุกเมนู แก้ไขได้ทุกส่วน และสลับดูหน้าจอในมุมผู้ช่วยเลขา ผอ. หรือหน่วยงานได้ที่ช่อง "มุมมอง" ด้านบน</div>`:''}<div class="card scroll"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้ใช้ที่เข้าระบบได้ (Gmail)</h3><button class="btn sm pri" data-act="user" data-email="">+ เพิ่มผู้ใช้</button></div>
- <table class="stack"><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>บทบาท</th><th>หน่วยงาน</th><th>สถานะ</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td>${ROLE[u.role]||esc(u.role)}</td><td>${esc(u.unit)}</td><td>${u.active==='Y'?(u.hasPin?stag('ใช้งาน'):stag('รอตั้ง PIN')):stag('ปิดใช้งาน')}</td><td><button class="btn sm" data-act="user" data-email="${esc(u.email)}">แก้ไข</button></td></tr>`).join('')}</tbody></table></div>
+V.setup=()=>`${isAdmin()?`<div class="tip"><b>ผู้ดูแลระบบ:</b> เห็นข้อมูลทุกการประชุม ทุกหน่วยงาน จัดการผู้ใช้ การตั้งค่า และแก้ไขข้อมูลการประชุมได้ สลับดูหน้าจอในมุมอื่นได้ที่ช่อง "มุมมอง" ด้านบน ${has('dir')?'บัญชีนี้เป็น ผอ. ด้วย จึงอนุมัติและปลดล็อกรายงานได้':'การอนุมัติและปลดล็อกรายงานเป็นสิทธิ์ของบัญชี ผอ. เท่านั้น'}</div>`:''}<div class="card scroll"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้ใช้ที่เข้าระบบได้ (Gmail)</h3><button class="btn sm pri" data-act="user" data-email="">+ เพิ่มผู้ใช้</button></div>
+ <table class="stack"><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>บทบาท</th><th>หน่วยงาน</th><th>สถานะ</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td>${esc(roleTxt(u))}</td><td>${esc(u.unit)}</td><td>${u.active==='Y'?(u.hasPin?stag('ใช้งาน'):stag('รอตั้ง PIN')):stag('ปิดใช้งาน')}</td><td>${isAdmin()||u.role==='unit'||u.role==='dir'&&has('dir')?`<button class="btn sm" data-act="user" data-email="${esc(u.email)}">แก้ไข</button>`:''}</td></tr>`).join('')}</tbody></table></div>
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">คณะกรรมการและรายชื่อกรรมการ</h3><button class="btn sm" data-act="com" data-i="-1">+ เพิ่มคณะกรรมการ</button></div>
  ${S.committees.map((c,i)=>`<div class="it"><div class="num">${esc(c.short||'-')}</div><div><b>${esc(c.name)}</b><div class="meta">กรรมการ ${(c.members||[]).length} คน — ใช้เป็นรายชื่อเริ่มต้นเมื่อสร้างการประชุมใหม่</div></div><div class="act"><button class="btn sm" data-act="com" data-i="${i}">แก้ไข</button></div></div>`).join('')}</div>
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">หน่วยงาน (${S.units.length})</h3><button class="btn sm" data-act="units">แก้ไขรายชื่อหน่วยงาน</button></div><p class="hint" style="margin:0">${S.units.map(esc).join(' · ')}</p></div>
@@ -804,7 +904,7 @@ const allowed=()=>NAV.filter(n=>n.r.includes(S.role)&&!(['minutes','live'].inclu
 function render(){
  let v=location.hash.slice(1);if(!allowed().some(n=>n.id===v))v=allowed()[0].id;
  const nb=inbox().length;
- $('#nav').innerHTML=allowed().map(n=>`<a href="#${n.id}" class="${n.id===v?'on':''}">${ic(n.p)}${n.t}${n.id==='agenda'&&nb&&canSec()?`<span class="badge">${nb}</span>`:''}${n.id==='review'&&S.m?.review==='pending'&&S.role==='dir'?`<span class="badge">1</span>`:''}</a>`).join('');
+ $('#nav').innerHTML=allowed().map(n=>`<a href="#${n.id}" class="${n.id===v?'on':''}">${ic(n.p)}${n.t}${n.id==='agenda'&&nb&&canSec()?`<span class="badge">${nb}</span>`:''}${n.id==='review'&&S.m?.review==='pending'&&canDir()?`<span class="badge">1</span>`:''}</a>`).join('');
  $('#ttl').textContent=TTL[v];
  $('#mpick').innerHTML=S.role!=='unit'&&S.meetings.length&&!['setup','follow'].includes(v)?`<select id="msel" aria-label="เลือกการประชุม">${S.meetings.map(m=>`<option value="${m.id}" ${m.id===S.m?.id?'selected':''}>${esc(mLabel(m))} · ${shd(m.date)}</option>`).join('')}</select>`:'';
  const opened=[...document.querySelectorAll('#view details[data-k]')].map(x=>[x.dataset.k,x.open]);
@@ -814,22 +914,27 @@ function render(){
  if(!$('.lv'))castEnd();
  const jb=$('.jump');if(jb)jb.style.top=$('.top').offsetHeight+'px';
  const p=$('#paper');
- const u=S.user;$('#who').textContent=S.role===u?.role?(u.role==='unit'?u.name+' · '+splitU(u.unit).join(', '):u.name)+' · '+ROLE[u.role]:(isAdmin()?u.name+' · ดูในมุม ':'มุมมองตัวอย่าง: ')+(S.role==='unit'?myUnit():ROLE[S.role]);
+ const u=S.user;$('#who').textContent=roles().includes(S.role)?(u.role==='unit'?u.name+' · '+splitU(u.unit).join(', '):u.name)+' · '+roleTxt(u):(isAdmin()?u.name+' · ดูในมุม ':'มุมมองตัวอย่าง: ')+(S.role==='unit'?myUnit():ROLE[S.role]);
  $('#sfoot-ver').textContent=`เว็บ v${VER}`+(DEMO?' · โหมดทดลอง':S.apiVer?` · GAS v${S.apiVer}`:'');
  const vu=$('#vunit');if(vu){vu.hidden=S.role!=='unit';vu.innerHTML=S.units.map(x=>`<option ${x===myUnit()?'selected':''}>${esc(x)}</option>`).join('')}
  $('#app').classList.remove('open')}
 async function load(mid){S.loading=!S.items.length&&!S.meetings.length;if(S.loading)render();
  try{const j=await api('load',{meetingId:mid||S.m?.id||'',asRole:S.role,asUnit:S.role==='unit'?myUnit():''});
-  S.apiVer=j.version||'';Object.assign(S,{units:j.units||[],committees:j.committees||[],meetings:j.meetings||[],m:j.meeting||null,items:j.items||[],follows:j.follows||[],comments:j.comments||[],users:j.users||[],rootUrl:j.rootUrl||''});
+  S.apiVer=j.version||'';Object.assign(S,{units:j.units||[],committees:j.committees||[],meetings:j.meetings||[],m:j.meeting||null,items:j.items||[],follows:j.follows||[],comments:j.comments||[],users:j.users||[],rootUrl:j.rootUrl||'',overview:j.overview||null});
+  if(gas110()&&j.user&&S.user&&j.user.email===S.user.email){S.user=j.user;if(!roles().includes(S.role)&&!isAdmin())S.role=homeRole();showRoles();keepSess()}
+  S.items.forEach(x=>adopt('i',x));S.follows.forEach(x=>adopt('f',x));if(S.m)adopt('m',S.m);ORD={};restore();
  }catch(e){toast(e.message)}S.loading=false;if(S.user)render()}
-function sess(){const ms=S.exp-Date.now();if(ms<=0){logout(true);return}const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);$('#sess').textContent=`เหลือ ${h} ชม. ${m} นาที`}
+const keepSess=()=>{try{localStorage.setItem('rkmeet',JSON.stringify({token:S.token,exp:S.exp,user:S.user}))}catch(x){}};
+const showRoles=()=>{$('#rolesw').hidden=!(DEMO||isAdmin());$('#role').querySelector('[value=admin]').hidden=!isAdmin();$('#role').querySelector('[value=admin]').textContent=has('dir')?'ผอ. + ผู้ดูแลระบบ (ทุกเมนู)':'ผู้ดูแลระบบ (ทุกเมนู)';$('#role').value=S.role};
+let warned=0;
+function sess(){const ms=S.exp-Date.now();const wm=ms<=5*6e4?5:ms<=15*6e4?15:0;if(ms>0&&wm&&wm!==warned){warned=wm;toast(`อีก ${wm} นาทีจะครบเวลาใช้งาน ช่วงพักให้ออกแล้วเข้าระบบใหม่ ข้อความที่จดไว้ไม่หาย`,9000)}if(ms<=0){logout(true);return}const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);$('#sess').textContent=`เหลือ ${h} ชม. ${m} นาที`}
 let st;
-function enter(){$('#login').hidden=true;$('#app').hidden=false;$('#rolesw').hidden=!(DEMO||isAdmin());$('#role').querySelector('[value=admin]').hidden=!isAdmin();$('#role').value=S.role;sess();clearInterval(st);st=setInterval(sess,30000);if(!location.hash)location.hash=allowed()[0].id;render()}
+function enter(){$('#login').hidden=true;$('#app').hidden=false;showRoles();warned=0;sess();clearInterval(st);st=setInterval(sess,30000);if(!location.hash)location.hash=allowed()[0].id;render()}
 function logout(expired){if(S.token&&!expired)api('logout').catch(()=>{});clearInterval(st);try{localStorage.removeItem('rkmeet')}catch(e){}
  Object.assign(S,{user:null,token:'',items:[],meetings:[],m:null});$('#view').innerHTML='';castEnd();$('#app').hidden=true;$('#login').hidden=false;$('#f2').hidden=true;$('#f1').hidden=false;$('#otp').value='';$('#pin').value='';$('#lerr').textContent=expired?'หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบใหม่':''}
 
 /* ================= login ================= */
-let LE='';
+let LE='',LU='';
 $('#f1').addEventListener('submit',e=>{e.preventDefault();LE=$('#em').value.trim().toLowerCase();$('#lerr').textContent='';
  busy($('#b1'),async()=>{try{const j=await api('requestOtp',{email:LE});$('#em2').textContent=LE;$('#lpin').hidden=!!j.needPin;$('#lnew').hidden=!j.needPin;$('#f1').hidden=true;$('#f2').hidden=false;$('#otp').focus()}catch(err){$('#lerr').textContent=err.message}})});
 document.querySelectorAll('[data-em]').forEach(b=>b.addEventListener('click',()=>{$('#em').value=b.dataset.em}));
@@ -837,17 +942,19 @@ $('#back').addEventListener('click',()=>{$('#f2').hidden=true;$('#f1').hidden=fa
 $('#f2').addEventListener('submit',e=>{e.preventDefault();$('#lerr').textContent='';const nw=!$('#lnew').hidden;
  if(nw&&(!/^\d{6}$/.test($('#np1').value)||$('#np1').value!==$('#np2').value)){$('#lerr').textContent='PIN ต้องเป็นตัวเลข 6 หลัก และยืนยันให้ตรงกัน';return}
  busy($('#b2'),async()=>{try{const j=await api('verifyOtp',{email:LE,otp:$('#otp').value.trim(),pin:$('#pin').value,newPin:nw?$('#np1').value:''});
-  Object.assign(S,{token:j.token,exp:j.exp,user:j.user,role:j.user.role});try{localStorage.setItem('rkmeet',JSON.stringify({token:j.token,exp:j.exp,user:j.user}))}catch(x){}
+  if(LU&&LU!==j.user.email)dropPend();   // คนละบัญชีกับที่ใช้ก่อนหน้า: ไม่ส่งข้อความค้างของคนก่อนในชื่อคนใหม่
+  LU=j.user.email;Object.assign(S,{token:j.token,exp:j.exp,user:j.user});S.role=homeRole();keepSess();
   enter();await flush();load()}catch(err){$('#lerr').textContent=err.message}})});
-$('#out').addEventListener('click',async()=>{await flush();if((Object.keys(pend).length||failed.size)&&!confirm('ยังมีข้อมูลที่บันทึกไม่สำเร็จ ถ้าออกจากระบบข้อมูลนั้นจะหาย ต้องการออกหรือไม่'))return;dropPend();logout(false)});
+$('#out').addEventListener('click',()=>busy($('#out'),async()=>{if(!await settled()&&!confirm('ยังมีข้อความที่บันทึกไม่ครบ ระบบจะเก็บไว้ในเครื่องนี้ และบันทึกให้เมื่อท่านเข้าระบบอีกครั้งด้วยบัญชีเดิม ต้องการออกหรือไม่'))return;dropPend();logout(false)}));
+$('#netview').addEventListener('click',openUnsaved);
 $('#netretry').addEventListener('click',()=>flush());
 $('#menu').addEventListener('click',()=>$('#app').classList.add('open'));
 $('#scrim').addEventListener('click',()=>$('#app').classList.remove('open'));
-const switchView=async fn=>{await flush();if(failed.size){toast('ยังบันทึกไม่ครบ จึงยังเปลี่ยนมุมมองไม่ได้');$('#role').value=S.role;render();return}fn();F=blankF();load()};
+const switchView=async fn=>{if(!await settled('เปลี่ยนมุมมอง')){$('#role').value=S.role;render();return}fn();try{localStorage.setItem('rkmeet-view|'+S.user.email,S.role)}catch(e){}F=blankF();load()};
 $('#role').addEventListener('change',e=>{const v=e.target.value;switchView(()=>{S.role=v})});
 $('#vunit').addEventListener('change',e=>{const v=e.target.value;switchView(()=>{S.viewUnit=v})});
-$('#mpick').addEventListener('change',e=>{if(e.target.id==='msel')flush().then(()=>{if(Object.keys(pend).length||failed.size){toast('ยังบันทึกไม่ครบ จึงยังเปลี่ยนการประชุมไม่ได้');render();return}load(e.target.value)})});
-window.addEventListener('hashchange',()=>{if(S.user)render()});
+$('#mpick').addEventListener('change',e=>{if(e.target.id==='msel'){const v=e.target.value;settled('เปลี่ยนการประชุม').then(k=>k?load(v):render())}});
+window.addEventListener('hashchange',()=>{if(S.user){render();if(Object.keys(pend).length)flush()}});
 /* พิมพ์ค้างอยู่ในหน้าต่างย่อย: คลิกนอกกรอบหรือกด Esc จะไม่ปิด กันข้อความหาย */
 $('#mbody').addEventListener('input',()=>{mTouched=true});
 const tryClose=()=>{if(mTouched)toast('กด "บันทึก" หรือ "ยกเลิก" เพื่อปิดหน้าต่างนี้');else closeM()};
@@ -856,21 +963,26 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden
 
 /* ================= actions ================= */
 const itById=id=>S.items.find(x=>x.id===id);
-const upItem=n=>{const i=S.items.findIndex(x=>x.id===n.id);if(i>=0)S.items[i]=n;else S.items.push(n)};
-/* ส่งเฉพาะช่องที่แก้ ไม่ส่งทั้งเรื่อง — คนอื่นแก้ช่องอื่นอยู่จะไม่ถูกทับ */
-const saveItemLater=(it,...fs)=>{const d=dirty[it.id]=dirty[it.id]||new Set();fs.forEach(f=>d.add(f));
- later('i'+it.id,async()=>{const k=[...d];if(!k.length)return;d.clear();const o={id:it.id,meetingId:it.meetingId};k.forEach(f=>o[f]=clone(it[f]??''));
-  try{await api('saveItem',{item:o,rec:1})}catch(e){k.forEach(f=>d.add(f));throw e}})};
-/* ลำดับต้องไม่ซ้ำหรือแทรกเรื่องเดิม */
-const fixOrd=it=>{if(it.st==='agenda'&&it.meetingId===S.m?.id&&secItems(+it.sec).some(x=>x.id!==it.id&&(+x.ord||0)>=(+it.ord||0))){it.ord=nextOrd(+it.sec,it.id);saveItemLater(it,'ord')}};
+const upTheirs=(id,f,x)=>{const it=itById(id);if(it&&!own(ent['i'+id]).includes(f)){it[f]=clone(x);(srv['i'+id]=srv['i'+id]||{})[f]=[clone(x)]}};
+const upItem=n=>{const i=S.items.findIndex(x=>x.id===n.id);if(i>=0)S.items[i]=n;else S.items.push(n);return adopt('i',n)};
+const saveItemLater=(it,...fs)=>edit('i',it,fs);
+/* จัดลำดับวาระ: ส่งลำดับทั้งวาระในคำขอเดียว ถ้าไม่สำเร็จโหลดลำดับจริงกลับมา */
+let ORD={};
+function moveItem(it,step){const sec=+it.sec,list=secItems(sec),i=list.indexOf(it),k=i+step;if(i<0||k<0||k>=list.length)return;
+ const was=ORD[sec]||(ORD[sec]=list.map(x=>x.id));list.splice(i,1);list.splice(k,0,it);list.forEach((x,n)=>x.ord=n+1);
+ if(!gas110()){list.forEach(x=>later('o'+x.id,()=>api('saveItem',{item:{id:x.id,meetingId:x.meetingId,ord:x.ord},rec:1})));render();return}
+ const mid=it.meetingId;later('o'+mid+sec,async()=>{const ids=secItems(sec).filter(x=>x.meetingId===mid).map(x=>x.id);
+  try{await api('reorderItems',{meetingId:mid,sec,ids,was:ORD[sec]||was});ORD[sec]=ids}catch(e){if(e.net||e.auth)throw e;toast(e.message);await load(mid)}},600);render()}
+/* หลังบ้านก่อน 1.10.0: ลำดับต้องไม่ซ้ำหรือแทรกเรื่องเดิม */
+const fixOrd=it=>{if(!gas110()&&it.st==='agenda'&&it.meetingId===S.m?.id&&secItems(+it.sec).some(x=>x.id!==it.id&&(+x.ord||0)>=(+it.ord||0))){it.ord=nextOrd(+it.sec,it.id);later('o'+it.id,()=>api('saveItem',{item:{id:it.id,meetingId:it.meetingId,ord:it.ord},rec:1}))}};
 /* เปลี่ยนปุ่มมติแล้วเก็บข้อความที่พิมพ์ต่อไว้ */
 const PRE=Object.values(RES).sort((a,b)=>b.length-a.length);
 const setRes=(it,k)=>{const cur=String(it.res||''),p=PRE.find(t=>cur.startsWith(t)),tail=(p?cur.slice(p.length):cur).trimEnd();it.rt=k;it.res=RES[k]+(tail.trim()?(/^\s/.test(tail)?'':' ')+tail:'')};
 /* ข้อสั่งการที่เข้าหน้าติดตามแล้ว (ปลดล็อกมาแก้หลังอนุมัติ) */
 const actFollow=(it,a)=>a&&a.pushed?S.follows.find(f=>f.itemId===it.id&&f.task===a.task):null;
 
-const mPayload=(m=S.m)=>({id:m.id,no:m.no,date:m.date,start:m.start,end:m.end,place:m.place,deadline:m.deadline,members:m.members,recorder:m.recorder,recPos:m.recPos,...(gas17()?{fnotes:fnotes(m)}:{})});
-const saveMtg=ms=>{const m=S.m;later('m'+m.id,()=>api('saveMeeting',{meeting:mPayload(m)}),ms)};
+const saveMtg=(ms,...fs)=>edit('m',S.m,fs,ms);
+let FLB={};
 const newItem=(o)=>Object.assign({id:'',meetingId:S.m?.id||'',sec:5,ord:99,title:'',unit:'',by:'',type:'ทราบ',min:5,files:[],bg:'',prob:'',sol:'',req:'',bud:'',st:'agenda',note:'',sum:'',res:'',rt:'',acts:[]},o);
 
 /* ต้องมีมติครบทุกเรื่องจึงส่งได้ */
@@ -880,24 +992,36 @@ function checkReport(){const m=S.m,w=[],q=quorum(m);
  if(!m.end)w.push('ยังไม่ระบุเวลาเลิกประชุม');
  for(let s=1;s<=6;s++)if(s!==3)secItems(s).forEach((x,i)=>{const k=`${s}.${i+1}`;(x.acts||[]).filter(a=>a.task).forEach(a=>{const miss=[!a.owner&&'ผู้รับผิดชอบ',!a.due&&'กำหนดเสร็จ'].filter(Boolean);if(miss.length)w.push(`วาระ ${k} ข้อสั่งการยังไม่ระบุ${miss.join(' และ')}`)})});
  return w}
-async function sendReview(){await flush();if(Object.keys(pend).length||failed.size){toast('ยังบันทึกไม่ครบ กรุณารอหรือกดลองบันทึกอีกครั้งก่อนส่ง');return}
+async function sendReview(){if(!await settled('ส่งให้ ผอ. ตรวจ'))return;
  await api('submitReview',{meetingId:S.m.id,appUrl:location.href.split('#')[0]});S.m.review='pending';toast('ส่งรายงานให้ ผอ. ตรวจแล้ว (แจ้งทางอีเมล)');location.hash='review';render()}
 
 $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-mact]');if(!b)return;const a=b.dataset.mact;
  busy(b,async()=>{
- if(a==='delok'){const id=b.dataset.id;await flush();await api('deleteItem',{id});failed.delete('i'+id);if(pend['i'+id]){clearTimeout(pend['i'+id].t);delete pend['i'+id]}setSave();S.items=S.items.filter(x=>x.id!==id);closeM();toast('ลบเรื่องแล้ว');render()}
+ if(a==='delok'){const id=b.dataset.id;await flush();await api('deleteItem',{id,meetingId:itById(id)?.meetingId});forget('i'+id);ORD={};S.items=S.items.filter(x=>x.id!==id);closeM();toast('ลบเรื่องแล้ว');render()}
  if(a==='itemok'){const id=b.dataset.id,mode=b.dataset.mode,v=k=>$('#'+k).value.trim(),title=v('et');if(!title){toast('กรุณาระบุชื่อเรื่อง');$('#et').focus();return}
-  try{const n=FF.add.length;for(const f of FF.add.slice()){b.textContent=`กำลังอัปโหลดไฟล์ ${n-FF.add.length+1}/${n}…`;const j=await api('uploadFile',{meetingId:S.m.id,unit:v('eu')||'เลขานุการ',name:f.name,mime:f.type,data:await b64(f)});FF.files.push(j.file);FF.add.splice(FF.add.indexOf(f),1)}
+  try{const n=FF.add.length;for(const f of FF.add.slice()){b.textContent=`กำลังอัปโหลดไฟล์ ${n-FF.add.length+1}/${n}…`;const j=await api('uploadFile',{meetingId:S.m.id,itemId:itById(id)?id:'',unit:v('eu')||'เลขานุการ',name:f.name,mime:f.type,data:await b64(f)});FF.files.push(j.file);FF.add.splice(FF.add.indexOf(f),1)}
    b.textContent='กำลังบันทึก…';const old=itById(id),sec=mode==='off'?6:+v('es');
    const d={title,sec,unit:v('eu'),by:v('eb'),min:+v('em1')||5,bg:v('ebg'),prob:v('eprob'),sol:v('esol'),req:v('ereq'),bud:v('ebud'),files:FF.files};
-   if(!old||sec!==+old.sec){d.ord=nextOrd(sec,id);d.type=sec===5?'พิจารณา':'ทราบ'}
-   await flush();const j=await api('saveItem',{rec:1,item:old?{id,meetingId:old.meetingId,...d}:newItem({id,...d})});upItem(j.item);if(!old)LV.k='i'+j.item.id;closeM();toast(old?'บันทึกการแก้ไขแล้ว':'เพิ่มเรื่องแล้ว');render()}
+   if(!old||sec!==+old.sec){if(!gas110())d.ord=nextOrd(sec,id);d.type=sec===5?'พิจารณา':'ทราบ'}
+   await flush();let j,base=old||!gas110()?undefined:FF.base;
+   if(old&&gas110()&&FF.was){   // ส่งเฉพาะช่องที่แก้ในฟอร์มนี้
+    Object.keys(d).forEach(f=>{if(JSON.stringify(d[f])===JSON.stringify(f==='sec'?+FF.was.sec:f==='min'?+FF.was.min||5:f==='files'?FF.was.files||[]:String(FF.was[f]??'').trim()))delete d[f]});
+    base=Object.fromEntries(Object.keys(d).filter(f=>FF.base[f]).map(f=>[f,FF.base[f]]));if(!Object.keys(d).length){closeM();return}}
+   try{j=await api('saveItem',{rec:1,item:old?{id,meetingId:old.meetingId,...d}:FF.made?{id,meetingId:S.m.id,...d}:newItem({id,...d}),base})}
+   catch(e){if(e.net)Object.keys(d).forEach(f=>{FF.base[f]=[...(FF.base[f]||[]),clone(d[f])]});   // คำขออาจถึงแล้วแต่คำตอบหาย
+    if(!e.conflict)throw e;if(!old)FF.made=true;Object.entries(e.conflict).forEach(([f,x])=>{FF.base[f]=[x];upTheirs(id,f,x)});
+    const ids={title:'et',sec:'es',unit:'eu',by:'eb',min:'em1',bg:'ebg',prob:'eprob',sol:'esol',req:'ereq',bud:'ebud',files:'fchips2'};
+    formClash($('#mbody'),e.conflict,ids).then(()=>Object.entries(e.conflict).forEach(([f,x])=>{if(!ids[f]||!$('#'+ids[f]))return;if(FF.was)FF.was[f]=clone(x);if(f==='files'){FF.files=clone(x);$('#fchips2').innerHTML=ffChips()}else $('#'+ids[f]).value=x}));toast('ยังไม่ได้บันทึก มีคนแก้เรื่องนี้จากอีกเครื่อง');return}
+   upItem(j.item);ORD={};if(!old)LV.k='i'+j.item.id;closeM();toast(old?'บันทึกการแก้ไขแล้ว':'เพิ่มเรื่องแล้ว');render()}
   finally{b.textContent='บันทึก';const c=$('#fchips2');if(c)c.innerHTML=ffChips()}}
+ if(a==='cf'){settle(b.dataset.k,b.dataset.f,b.dataset.h);render();if(clashes().length||[...failed.keys()].some(k=>ent[k]))openUnsaved();else closeM();return}
+ if(a==='cfretry'){await flush();openUnsaved();return}
+ if(a==='cfdrop'){forget(b.dataset.k);await load(S.m?.id);openUnsaved();return}
  if(a==='sendreview'){closeM();await sendReview()}
  if(a==='submitsure'){closeM();sendItem(true)}
  if(a==='doreopen'){await api('reopenMeeting',{meetingId:S.m.id});closeM();toast('ปลดล็อกรายงานแล้ว');await load(S.m.id)}
- if(a==='acc'){const j=await api('screenItem',{id:b.dataset.id,decision:'accept',sec:+$('#msec').value});upItem(j.item);fixOrd(j.item);closeM();toast('รับเข้าวาระแล้ว');render()}
- if(a==='rej'){const note=$('#mnote').value.trim();if(!note){toast('กรุณาระบุสิ่งที่ต้องแก้');return}const j=await api('screenItem',{id:b.dataset.id,decision:'return',note});upItem(j.item);closeM();toast('ส่งกลับให้หน่วยงานแล้ว (แจ้งทางอีเมล)');render()}
+ if(a==='acc'){const j=await api('screenItem',{id:b.dataset.id,meetingId:itById(b.dataset.id)?.meetingId,decision:'accept',sec:+$('#msec').value});upItem(j.item);fixOrd(j.item);ORD={};closeM();toast('รับเข้าวาระแล้ว');render()}
+ if(a==='rej'){const note=$('#mnote').value.trim();if(!note){toast('กรุณาระบุสิ่งที่ต้องแก้');return}const j=await api('screenItem',{id:b.dataset.id,meetingId:itById(b.dataset.id)?.meetingId,decision:'return',note});upItem(j.item);closeM();toast('ส่งกลับให้หน่วยงานแล้ว (แจ้งทางอีเมล)');render()}
  if(a==='copy'){const t=$('#mtxt').value;try{await navigator.clipboard.writeText(t);toast('คัดลอกข้อความแล้ว')}catch(err){$('#mtxt').select();toast('กด Ctrl+C เพื่อคัดลอก')}}
  if(a==='newmtg'){const g=id=>$('#'+id).value.trim();const o={committee:g('nc'),no:g('nn'),date:g('nd'),start:g('ns'),place:g('np'),deadline:g('ndl'),recorder:g('nr'),recPos:'ผู้ช่วยเลขานุการ',checker:'ผู้อำนวยการโรงพยาบาลร้องกวาง'};
   if(!o.no||!o.date){toast('กรุณาระบุครั้งที่และวันที่');return}const j=await api('saveMeeting',{meeting:o});closeM();toast('สร้างการประชุมแล้ว');location.hash='agenda';await load(j.meeting.id)}
@@ -905,22 +1029,27 @@ $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-mact]')
   const list=$('#ma').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(t=>(t||'').trim());return{n,p:p||'กรรมการ'}});
   if(!list.length){toast('กรุณาพิมพ์ชื่ออย่างน้อย 1 คน');return}
   const add=list.filter(x=>!have.has(x.n)&&have.add(x.n)).map(x=>({...x,st,why}));
-  if(add.length){S.m.members.push(...add);saveMtg(10)}
+  if(add.length){S.m.members.push(...add);saveMtg(10,'members')}
   const c=S.committees.find(x=>x.name===S.m.committee);
   if(keep&&c){const old=c.members||[],names=new Set(old.map(x=>x.n)),more=list.filter(x=>!names.has(x.n)&&names.add(x.n));
    if(more.length){const j=await api('saveCommittee',{committee:{name:c.name,short:c.short,members:[...old,...more]}});S.committees=j.committees}}
   closeM();toast(add.length?`เพิ่มกรรมการ ${add.length} คน`:'มีรายชื่อนี้ในการประชุมแล้ว');render()}
- if(a==='guests'){const add=$('#mg').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(t=>(t||'').trim());return{n,p:p||'',st:'มา',why:'',g:1}});if(!add.length){toast('กรุณาพิมพ์ชื่ออย่างน้อย 1 คน');return}S.m.members.push(...add);saveMtg(10);closeM();toast(`เพิ่มผู้เข้าร่วมประชุม ${add.length} คน`);render()}
- if(a==='mem'){const n=$('#mn').value.trim();if(!n)return;S.m.members.push({n,p:$('#mp').value.trim(),st:$('#ms').value,why:''});saveMtg(10);closeM();render()}
+ if(a==='guests'){const add=$('#mg').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(t=>(t||'').trim());return{n,p:p||'',st:'มา',why:'',g:1}});if(!add.length){toast('กรุณาพิมพ์ชื่ออย่างน้อย 1 คน');return}S.m.members.push(...add);saveMtg(10,'members');closeM();toast(`เพิ่มผู้เข้าร่วมประชุม ${add.length} คน`);render()}
+ if(a==='mem'){const n=$('#mn').value.trim();if(!n)return;S.m.members.push({n,p:$('#mp').value.trim(),st:$('#ms').value,why:''});saveMtg(10,'members');closeM();render()}
  if(a==='flsave'){const g=k=>$('#'+k).value.trim();if(!g('ftopic')||!g('ftask')){toast('กรุณาระบุเรื่องและข้อสั่งการ');return}
   const fo={id:b.dataset.id||'',committee:g('fc'),from:g('ffrom'),topic:g('ftopic'),task:g('ftask'),owner:g('fown')||'-',due:g('fdue'),status:g('fst'),upd:g('fupd')};
-  const j=await api('saveFollow',{follow:fo});const i=S.follows.findIndex(x=>x.id===j.follow.id);if(i>=0)S.follows[i]=j.follow;else S.follows.push(j.follow);
+  const w=FLB.id&&FLB.id===fo.id?FLB:null;let j;if(w&&gas110())for(const f of ['committee','from',...FLD.f])if(String(fo[f])===String(w.v[f]??'').trim())delete fo[f];
+  try{j=await api('saveFollow',{follow:fo,base:w?w.b:{}})}
+
+  catch(e){if(!e.conflict)throw e;const c=e.conflict,ids={committee:'fc',from:'ffrom',topic:'ftopic',task:'ftask',owner:'fown',due:'fdue',status:'fst',upd:'fupd'};Object.entries(c).forEach(([f,x])=>{w.b[f]=[x]});
+   formClash($('#mbody'),c,ids).then(()=>Object.entries(c).forEach(([f,x])=>{w.v[f]=x;if(ids[f])$('#'+ids[f]).value=x}));toast('ยังไม่ได้บันทึก มีคนแก้เรื่องนี้จากอีกเครื่อง');return}
+  const i=S.follows.findIndex(x=>x.id===j.follow.id);if(i>=0)S.follows[i]=j.follow;else S.follows.push(j.follow);adopt('f',j.follow);
   toast('บันทึกเรื่องที่ต้องติดตามแล้ว');render();
   if(b.dataset.more){['ftopic','ftask','fupd'].forEach(k=>$('#'+k).value='');$('#ftopic').focus()}else closeM()}
- if(a==='fldel'){try{await api('deleteFollow',{id:b.dataset.id})}catch(err){toast(/ไม่รู้จักคำสั่ง/.test(err.message)?'ต้องอัปเดต GAS เป็น v1.4.0 ก่อนจึงลบได้':err.message);return}S.follows=S.follows.filter(x=>x.id!==b.dataset.id);closeM();toast('ลบแล้ว');render()}
+ if(a==='fldel'){try{await api('deleteFollow',{id:b.dataset.id});forget('f'+b.dataset.id)}catch(err){toast(/ไม่รู้จักคำสั่ง/.test(err.message)?'ต้องอัปเดต GAS เป็น v1.4.0 ก่อนจึงลบได้':err.message);return}S.follows=S.follows.filter(x=>x.id!==b.dataset.id);closeM();toast('ลบแล้ว');render()}
  if(a==='saveunits'){const list=[...new Set($('#ul').value.split('\n').map(x=>x.trim()).filter(Boolean))];if(!list.length){toast('ต้องมีอย่างน้อย 1 หน่วยงาน');return}const j=await api('saveUnits',{units:list});S.units=j.units;closeM();toast('บันทึกรายชื่อหน่วยงานแล้ว');render()}
  if(a==='saveuser'){if($('#ur').value==='unit'&&!document.querySelector('.uuc:checked')){toast('กรุณาเลือกหน่วยงานอย่างน้อย 1 งาน');return}const g=id=>$('#'+id).value;const j=await api('saveUser',{user:{email:g('ue'),name:g('un'),role:g('ur'),unit:[...document.querySelectorAll('.uuc:checked')].map(c=>c.value).join(', '),active:$('#ua').checked?'Y':''}});S.users=j.users;closeM();toast('บันทึกผู้ใช้แล้ว');render()}
- if(a==='resetpin'){await api('resetPin',{email:b.dataset.email});const u=S.users.find(x=>x.email===b.dataset.email);if(u)u.hasPin=false;closeM();toast('รีเซ็ต PIN แล้ว ผู้ใช้จะตั้ง PIN ใหม่ตอนเข้าระบบครั้งถัดไป');render()}
+ if(a==='resetpin'){await api('resetPin',{email:b.dataset.email});const u=S.users.find(x=>x.email===b.dataset.email);if(u)u.hasPin=false;closeM();toast('รีเซ็ต PIN แล้ว ผู้ใช้ต้องเข้าระบบใหม่และตั้ง PIN ใหม่');render()}
  if(a==='savecom'){const mem=$('#cmm').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,p]=l.split('|').map(s=>(s||'').trim());return{n,p:p||'กรรมการ'}});
   const j=await api('saveCommittee',{committee:{name:$('#cn').value.trim(),short:$('#cs').value.trim(),members:mem}});S.committees=j.committees;closeM();toast('บันทึกคณะกรรมการแล้ว');render()}
  })});
@@ -932,20 +1061,19 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='reject')openM(`<h3>ส่งกลับให้หน่วยงานแก้ไข</h3><label>สิ่งที่ต้องแก้ (ระบบส่งอีเมลแจ้งหน่วยงาน)<textarea id="mnote" placeholder="เช่น ขอข้อมูลตัวเลขประกอบปัญหา และระบุวงเงินที่ขออนุมัติ"></textarea></label><div class="row"><button class="btn bad" data-mact="rej" data-id="${id}">ส่งกลับ</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
  if(a==='additem')itemForm(newItem({sec:4}),'add');
  if(a==='offagenda')itemForm(newItem({sec:6}),'off');
- if(a==='addcm')openM(`<h3>เพิ่มกรรมการ</h3><label>บรรทัดละคน: ชื่อหรือตำแหน่ง | บทบาทในคณะ<textarea id="ma" style="min-height:160px" placeholder="หัวหน้ากลุ่มการพยาบาล | กรรมการ"></textarea></label><div class="grid2"><label>สถานะ<select id="mst"><option>มา</option><option>ลา</option><option>ไม่มา</option></select></label><label>เหตุผล (ถ้าไม่มา)<input id="mwhy" placeholder="เช่น ไปราชการ"></label></div>${canSec()||S.role==='dir'?`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mkeep" checked style="width:auto">บันทึกเข้ารายชื่อคณะกรรมการ ใช้ในการประชุมครั้งต่อไป</label>`:''}<div class="row"><button class="btn pri" data-mact="addcm">เพิ่ม</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
+ if(a==='addcm')openM(`<h3>เพิ่มกรรมการ</h3><label>บรรทัดละคน: ชื่อหรือตำแหน่ง | บทบาทในคณะ<textarea id="ma" style="min-height:160px" placeholder="หัวหน้ากลุ่มการพยาบาล | กรรมการ"></textarea></label><div class="grid2"><label>สถานะ<select id="mst"><option>มา</option><option>ลา</option><option>ไม่มา</option></select></label><label>เหตุผล (ถ้าไม่มา)<input id="mwhy" placeholder="เช่น ไปราชการ"></label></div>${canSec()||has('dir')?`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mkeep" checked style="width:auto">บันทึกเข้ารายชื่อคณะกรรมการ ใช้ในการประชุมครั้งต่อไป</label>`:''}<div class="row"><button class="btn pri" data-mact="addcm">เพิ่ม</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
  if(a==='pullcm'){const c=S.committees.find(x=>x.name===S.m.committee);const have=new Set(S.m.members.map(x=>x.n));const add=((c&&c.members)||[]).filter(x=>!have.has(x.n)).map(x=>({n:x.n,p:x.p,st:'มา',why:''}));
-  if(add.length){S.m.members.push(...add);saveMtg(10);render()}toast(add.length?`เพิ่มกรรมการ ${add.length} คน — ตั้งสถานะคนที่ไม่มาได้ในตาราง`:'ไม่มีรายชื่อใหม่ในคณะกรรมการ')}
+  if(add.length){S.m.members.push(...add);saveMtg(10,'members');render()}toast(add.length?`เพิ่มกรรมการ ${add.length} คน — ตั้งสถานะคนที่ไม่มาได้ในตาราง`:'ไม่มีรายชื่อใหม่ในคณะกรรมการ')}
  if(a==='addguest')openM(`<h3>เพิ่มผู้เข้าร่วมประชุม</h3><p class="hint" style="margin:0">ผู้ที่ไม่ใช่กรรมการ เช่น หัวหน้างานที่มานำเสนอวาระ หรือผู้ได้รับเชิญ — จะแสดงในหัวข้อ "ผู้เข้าร่วมประชุม" ของรายงาน</p><label>บรรทัดละคน: ชื่อ-สกุล | ตำแหน่ง/หน่วยงาน<textarea id="mg" style="min-height:160px" placeholder="นางวิไล ทองดี | หัวหน้างานผู้ป่วยใน\nภก.ธนา มั่นคง | เภสัชกรชำนาญการ"></textarea></label><div class="row"><button class="btn pri" data-mact="guests">เพิ่ม</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
  if(a==='guestpres'){const have=new Set(S.m.members.map(x=>x.n));let n=0;for(let s2=1;s2<=6;s2++)secItems(s2).forEach(x=>{if(x.by&&!['ผู้อำนวยการ','เลขานุการ','ประธาน'].includes(x.unit)&&!have.has(x.by)){have.add(x.by);S.m.members.push({n:x.by,p:x.unit||'',st:'มา',why:'',g:1});n++}});
-  if(n){saveMtg(10);render()}toast(n?`เพิ่มผู้นำเสนอ ${n} คน — แก้ชื่อหรือลบได้`:'ไม่มีผู้นำเสนอที่ยังไม่อยู่ในรายชื่อ')}
- if(a==='delmem'){S.m.members.splice(+b.dataset.j,1);saveMtg(10);render()}
+  if(n){saveMtg(10,'members');render()}toast(n?`เพิ่มผู้นำเสนอ ${n} คน — แก้ชื่อหรือลบได้`:'ไม่มีผู้นำเสนอที่ยังไม่อยู่ในรายชื่อ')}
+ if(a==='delmem'){S.m.members.splice(+b.dataset.j,1);saveMtg(10,'members');render()}
  if(a==='addmem')openM(`<h3>เพิ่มผู้เข้าประชุม</h3><label>ชื่อ/ตำแหน่ง<input id="mn"></label><label>ในคณะกรรมการ / บทบาท<input id="mp" value="ผู้เข้าร่วมประชุม"></label><label>สถานะ<select id="ms"><option>ผู้เข้าร่วม</option><option>มา</option></select></label><div class="row"><button class="btn pri" data-mact="mem">เพิ่ม</button></div>`);
  if(a==='delitem'&&it)openM(`<h3>ลบเรื่องนี้?</h3><p style="margin:0"><b>${esc(it.title)}</b></p><p class="hint" style="margin:0">รายละเอียด ไฟล์ที่ผูกกับเรื่อง และบันทึกการประชุมของเรื่องนี้จะหายจากระบบ กู้คืนไม่ได้</p><div class="row"><button class="btn bad" data-mact="delok" data-id="${id}">ลบเรื่อง</button><button class="btn" data-act="close">ยกเลิก</button></div>`);
  if(a==='editit'&&it)itemForm(it,'edit');
- if(a==='down'&&it){const list=secItems(+it.sec),i=list.indexOf(it);if(i>=0&&i<list.length-1){const nx=list[i+1];list.forEach((x,k)=>x.ord=k+1);[nx.ord,it.ord]=[it.ord,nx.ord];list.forEach(x=>saveItemLater(x,'ord'));render()}}
+ if((a==='up'||a==='down')&&it)moveItem(it,a==='up'?-1:1);
  if(a==='jump'){const el=document.getElementById(b.dataset.to);if(el){const off=$('.top').offsetHeight+($('.jump')?.offsetHeight||0)+8;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-off,behavior:'smooth'})}}
- if(a==='up'&&it){const list=secItems(+it.sec),i=list.indexOf(it);if(i>0){const p=list[i-1];list.forEach((x,k)=>x.ord=k+1);[p.ord,it.ord]=[it.ord,p.ord];list.forEach(x=>saveItemLater(x,'ord'));render()}}
- if(a==='send')busy(b,async()=>{await flush();const j=await api('sendAgenda',{meetingId:S.m.id});S.m.sent='Y';const m=S.m;
+ if(a==='send')busy(b,async()=>{if(!await settled('ส่ง Agenda '))return;const j=await api('sendAgenda',{meetingId:S.m.id});S.m.sent='Y';const m=S.m;
   const txt=`เรียน ${m.committee.replace(/\s*\(.*\)/,'')}\nขอเชิญประชุม ครั้งที่ ${m.no}\n${thd(m.date)} เวลา ${tt(m.start)}\nณ ${m.place}\n\nระเบียบวาระและเอกสารประกอบ (Google Drive):\n${j.folderUrl||''}\n\nขอให้ท่านศึกษาเอกสารล่วงหน้า หากไม่สามารถเข้าร่วมประชุมได้ โปรดแจ้งเลขานุการ`;
   openM(`<h3>ข้อความแจ้งเวียน Agenda</h3><p class="hint" style="margin:0">คัดลอกไปส่งในกลุ่ม LINE หรืออีเมลกรรมการ พร้อมแนบไฟล์ Agenda (Word)</p><textarea id="mtxt" style="min-height:240px">${esc(txt)}</textarea><div class="row"><button class="btn pri" data-mact="copy">คัดลอกข้อความ</button><button class="btn" data-act="close">ปิด</button></div>`);render()});
  if(a==='pdfdetail')printHTML('รายละเอียดวาระ '+mLabel(S.m).replace(/[\\/:*?"<>|]/g,'-'),detailHTML(),true);
@@ -956,8 +1084,8 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='res'&&it){setRes(it,b.dataset.k);saveItemLater(it,'res','rt');render();const t=document.querySelector(`textarea[data-it="${id}"][data-f="res"]`);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
  if(a==='addact'&&it){(it.acts=it.acts||[]).push({task:'',owner:S.units.includes(it.unit)?it.unit:'',due:''});render();const ins=document.querySelectorAll(`input[data-ai="${id}"][data-f="task"]`);if(ins.length)ins[ins.length-1].focus()}
  if(a==='delact'&&it){const j=+b.dataset.j,f=actFollow(it,it.acts[j]);
-  if(f){if(!['sec','admin'].includes(S.user.role)){toast('ข้อสั่งการนี้อยู่ในหน้าติดตามแล้ว ให้ผู้ช่วยเลขาเป็นผู้ลบ');return}
-   if(!confirm('ข้อสั่งการนี้อยู่ในหน้าติดตามแล้ว ลบออกจากทั้งสองที่หรือไม่'))return;S.follows=S.follows.filter(x=>x!==f);later('fd'+f.id,()=>api('deleteFollow',{id:f.id}),10)}
+  if(f){if(!has('sec')&&!has('admin')){toast('ข้อสั่งการนี้อยู่ในหน้าติดตามแล้ว ให้ผู้ช่วยเลขาเป็นผู้ลบ');return}
+   if(!confirm('ข้อสั่งการนี้อยู่ในหน้าติดตามแล้ว ลบออกจากทั้งสองที่หรือไม่'))return;S.follows=S.follows.filter(x=>x!==f);forget('f'+f.id);later('fd'+f.id,()=>api('deleteFollow',{id:f.id}),10)}
   it.acts.splice(j,1);saveItemLater(it,'acts');render()}
  if(a==='copyinfo'&&it){const L=INFO(it),t=L.length>1?L.map(([k,v])=>`${k}: ${v}`).join('\n'):L[0][1];if(String(it.sum||'').includes(t)){toast('มีข้อความนี้ในบันทึกแล้ว');return}it.sum=(it.sum?it.sum.trimEnd()+'\n':'')+t;saveItemLater(it,'sum');render();toast('ใส่ข้อความของหน่วยงานแล้ว')}
  if(a==='lgo')goLive(b.dataset.k);
@@ -967,14 +1095,21 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='lfs'){LV.fs=Math.min(2,Math.max(.6,Math.round((LV.fs+ +b.dataset.d)*10)/10));try{localStorage.setItem('rkmeet-fs',LV.fs)}catch(x){}paintLive()}
  if(a==='lrail'||a==='lnote'){const k=a==='lrail'?'rail':'note';LV[k]=!LV[k];paintLive()}
  if(a==='lscreen')openScreen();
- if(a==='lnow'){const d=new Date();S.m[b.dataset.k]=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;saveMtg(10);paintLive()}
+ if(a==='lnow'){const d=new Date();S.m[b.dataset.k]=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;saveMtg(10,b.dataset.k);paintLive()}
  if(a==='toreview'){const no=noRes();if(no.length){openM(`<h3>ยังเลือกมติไม่ครบ</h3><p style="margin:0">ต้องเลือกมติให้ครบก่อนส่ง ผอ.</p><ul style="margin:0;padding-left:1.2em">${no.map(x=>`<li>วาระ ${x.k} ${esc(x.title)}</li>`).join('')}</ul><div class="row"><button class="btn pri" data-act="close">กลับไปเลือกมติ</button></div>`);const el=document.getElementById('j-'+no[0].id);if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-$('.top').offsetHeight-($('.jump')?.offsetHeight||0)-8});return}
   const w=checkReport();if(w.length)openM(`<h3>ตรวจก่อนส่ง ผอ.</h3><ul style="margin:0;padding-left:1.2em">${w.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><div class="row"><button class="btn pri" data-act="close">กลับไปแก้</button><button class="btn" data-mact="sendreview">ส่งเลย</button></div>`);else busy(b,sendReview)}
  if(a==='go')location.hash=b.dataset.to;
+ if(a==='toapprove'){const el=$('[data-act=approve]');el.scrollIntoView({block:'center'});el.focus({preventScroll:true})}
+ if(a==='ovgo'){settled('เปลี่ยนการประชุม').then(async k=>{if(!k)return;await load(b.dataset.id);location.hash=b.dataset.to})}
  if(a==='approve'||a==='return'){const text=$('#cmt').value.trim();if(a==='return'&&!text){toast('กรุณาระบุสิ่งที่ต้องแก้ไข');$('#cmt').focus();return}
-  busy(b,async()=>{await flush();if(Object.keys(pend).length||failed.size){toast('ยังบันทึกมติไม่ครบ กรุณากดลองบันทึกอีกครั้งก่อน');return}await api('decideReview',{meetingId:S.m.id,decision:a,item:$('#cmi').value,text,...(a==='approve'?{snapshot:{list:repFollows()}}:{})});toast(a==='approve'?'อนุมัติรายงานแล้ว ข้อสั่งการเข้าระบบติดตาม':'ส่งกลับให้ผู้ช่วยเลขาแก้ไขแล้ว');await load(S.m.id)})}
+  const item=$('#cmi').value;
+  busy(b,async()=>{if(!await settled(a==='approve'?'อนุมัติ':'ส่งกลับ'))return;
+   try{await api('decideReview',{meetingId:S.m.id,decision:a,item,text,...(a==='approve'?{snapshot:{list:repFollows()},seen:curItems().filter(x=>x.st==='agenda'&&+x.sec!==3).map(x=>Object.fromEntries(['id','sec','ord','title','unit','by','bg','prob','sol','req','bud','sum','res','rt','acts'].map(k=>[k,x[k]??'']))),seenMeeting:Object.fromEntries(['committee','no','date','start','end','place','members','recorder','recPos','checker'].map(k=>[k,S.m[k]??'']))}:{})})}
+   catch(e){if(/ถูกแก้หลังจาก/.test(e.message)){await load(S.m.id);if(text&&$('#cmt'))$('#cmt').value=text}throw e}
+   toast(a==='approve'?'อนุมัติรายงานแล้ว ข้อสั่งการเข้าระบบติดตาม':'ส่งกลับให้ผู้ช่วยเลขาแก้ไขแล้ว');await load(S.m.id)})}
  if(a==='ffil'){S.ffil=b.dataset.k;render()}
  if(a==='fladd'||a==='fledit'){const f=S.follows.find(x=>x.id===id)||{id:'',committee:S.m?.committee||'',from:prevNo(),topic:'',task:'',owner:'',due:'',status:'กำลังดำเนินการ',upd:''};
+  FLB={id:f.id,v:clone(f),b:clone(srv['f'+f.id]||{})};
   openM(`<h3>${f.id?'แก้ไขเรื่องที่ต้องติดตาม':'เพิ่มเรื่องที่ต้องติดตาม'}</h3><p class="hint" style="margin:0">ใช้บันทึกเรื่องค้างจากการประชุมครั้งก่อนที่ยังไม่มีในระบบ — จะขึ้นในวาระที่ 3 และหน้าติดตามข้อสั่งการ</p>
   <div class="grid2"><label>คณะกรรมการ<select id="fc">${S.committees.map(c=>`<option ${c.name===f.committee?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label>จากการประชุมครั้งที่<input id="ffrom" value="${esc(f.from)}" placeholder="เช่น 11/2569"></label></div>
   <label>เรื่อง<input id="ftopic" value="${esc(f.topic)}" placeholder="เช่น ผล ENV round อาคารผู้ป่วยนอก"></label>
@@ -988,23 +1123,23 @@ $('#view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
  if(a==='fcancel'){F=blankF();render()}
  if(a==='rmfile'){const j=+b.dataset.j;if(j<F.files.length)F.files.splice(j,1);else F.newFiles.splice(j-F.files.length,1);$('#fchips').innerHTML=fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))],true);$('#pv').innerHTML=pvHTML()}
  if(a==='user'){const u=S.users.find(x=>x.email===b.dataset.email)||{email:'',name:'',role:'unit',unit:S.units[0]||'',active:'Y'};const ne=!u.email;
-  openM(`<h3>${ne?'เพิ่มผู้ใช้':'แก้ไขผู้ใช้'}</h3><label>อีเมล (Gmail)<input id="ue" type="email" value="${esc(u.email)}" ${ne?'':'readonly'}></label><label>ชื่อ-สกุล<input id="un" value="${esc(u.name)}"></label><div class="grid2"><label>บทบาท<select id="ur">${Object.entries(ROLE).filter(([k])=>k==='admin'?isAdmin()||u.role==='admin':k==='dir'?(isAdmin()||S.user.role==='dir'||u.role==='dir'):true).map(([k,t])=>`<option value="${k}" ${k===u.role?'selected':''}>${t}</option>`).join('')}</select></label></div><fieldset class="uubox"><legend>หน่วยงาน — เลือกได้มากกว่า 1 งาน</legend>${['ผู้บริหาร',...S.units].map(x=>`<label><input type="checkbox" class="uuc" value="${esc(x)}" ${splitU(u.unit).includes(x)?'checked':''}>${esc(x)}</label>`).join('')}</fieldset><label style="display:flex;gap:8px;align-items:center"><input id="ua" type="checkbox" style="width:auto;min-height:0" ${u.active==='Y'?'checked':''}>เปิดใช้งาน</label><div class="row"><button class="btn pri" data-mact="saveuser">บันทึก</button>${ne?'':`<button class="btn bad" data-mact="resetpin" data-email="${esc(u.email)}">รีเซ็ต PIN</button>`}<button class="btn" data-act="close">ยกเลิก</button></div>`)}
+  openM(`<h3>${ne?'เพิ่มผู้ใช้':'แก้ไขผู้ใช้'}</h3><label>อีเมล (Gmail)<input id="ue" type="email" value="${esc(u.email)}" ${ne?'':'readonly'}></label><label>ชื่อ-สกุล<input id="un" value="${esc(u.name)}"></label><div class="grid2"><label>บทบาท<select id="ur">${Object.entries(ROLE).filter(([k])=>u.role==='dir'&&!has('dir')?k==='dir':k==='unit'||k==='dir'&&has('dir')||k!=='dir'&&isAdmin()).map(([k,t])=>`<option value="${k}" ${k===u.role?'selected':''}>${t}</option>`).join('')}</select></label></div><fieldset class="uubox"><legend>หน่วยงาน — เลือกได้มากกว่า 1 งาน</legend>${['ผู้บริหาร',...S.units].map(x=>`<label><input type="checkbox" class="uuc" value="${esc(x)}" ${splitU(u.unit).includes(x)?'checked':''}>${esc(x)}</label>`).join('')}</fieldset><label style="display:flex;gap:8px;align-items:center"><input id="ua" type="checkbox" style="width:auto;min-height:0" ${u.active==='Y'?'checked':''} ${u.role==='dir'&&!has('dir')?'disabled':''}>เปิดใช้งาน</label>${u.role==='dir'&&!has('dir')?'<p class="hint" style="margin:0">บทบาทและการปิดบัญชี ผอ. เปลี่ยนได้จากบัญชี ผอ. เท่านั้น เพื่อไม่ให้มีผู้อนุมัติแทนได้</p>':''}<div class="row"><button class="btn pri" data-mact="saveuser">บันทึก</button>${ne?'':`<button class="btn bad" data-mact="resetpin" data-email="${esc(u.email)}">รีเซ็ต PIN</button>`}<button class="btn" data-act="close">ยกเลิก</button></div>`)}
  if(a==='com'){const c=S.committees[+b.dataset.i]||{name:'',short:'',members:[]};
   openM(`<h3>คณะกรรมการ</h3><label>ชื่อคณะกรรมการ<input id="cn" value="${esc(c.name)}" ${c.name?'readonly':''}></label><label>ชื่อย่อ<input id="cs" value="${esc(c.short)}" placeholder="เช่น กกบ"></label><label>รายชื่อกรรมการ (บรรทัดละคน: ชื่อหรือตำแหน่ง | บทบาทในคณะ)<textarea id="cmm" style="min-height:220px" placeholder="ผู้อำนวยการโรงพยาบาลร้องกวาง | ประธานกรรมการ">${esc((c.members||[]).map(m=>m.n+' | '+m.p).join('\n'))}</textarea></label><div class="row"><button class="btn pri" data-mact="savecom">บันทึก</button><button class="btn" data-act="close">ยกเลิก</button></div>`)}
 });
 
 /* inputs → autosave */
 $('#view').addEventListener('input',e=>{const t=e.target,d=t.dataset;
- if(d.m){S.m[d.m]=t.value;saveMtg()}
+ if(d.m){S.m[d.m]=t.value;if(t.value||!['no','date'].includes(d.m))saveMtg(900,d.m)}
  if(d.it){const it=itById(d.it);it[d.f]=t.value;if(d.f==='res'&&it.rt&&!t.value.startsWith(RES[it.rt]||'~'))it.rt='';saveItemLater(it,d.f,...(d.f==='res'?['rt']:[]))}
  if(d.ai){const it=itById(d.ai),ac=it.acts[+d.j],f=actFollow(it,ac);ac[d.f]=t.value;saveItemLater(it,'acts');
-  if(f){f[d.f]=d.f==='owner'?t.value||'-':t.value;later('fa'+f.id,()=>api('saveFollow',{follow:{id:f.id,task:f.task,owner:f.owner,due:f.due}}))}}
- if(d.mem){S.m.members[+d.mem][d.f]=t.value;saveMtg()}
+  if(f){f[d.f]=d.f==='owner'?t.value||'-':t.value;edit('f',f,[d.f])}}
+ if(d.mem){S.m.members[+d.mem][d.f]=t.value;saveMtg(900,'members')}
  if(d.dit){const it=itById(d.dit);it.res=t.value;if(it.rt&&!t.value.startsWith(RES[it.rt]||'~'))it.rt='';saveRes(it);repaint()}
- if(d.dfn){const o=fnotes(S.m),m=S.m;(o[d.dfn]=o[d.dfn]||{}).res=t.value;later('dm'+m.id,()=>api('saveMeeting',{meeting:{id:m.id,fnotes:o}}));repaint()}
- if(d.fn){const o=fnotes(S.m);(o[d.fn]=o[d.fn]||{})[d.f]=t.value;saveMtg()}
+ if(d.dfn){const o=fnotes(S.m),m=S.m;(o[d.dfn]=o[d.dfn]||{}).res=t.value;edit('m',m,[`fnotes.${d.dfn}.res`]);repaint()}
+ if(d.fn){const o=fnotes(S.m);(o[d.fn]=o[d.fn]||{})[d.f]=t.value;saveMtg(900,`fnotes.${d.fn}.${d.f}`)}
  if(d.it&&d.f==='res')document.querySelector(`[data-j-id="${d.it}"]`)?.classList.toggle('done',!!t.value.trim());
- if(d.fl){const f=S.follows.find(x=>x.id===d.fl);f[d.f]=t.value;later('f'+f.id+d.f,()=>api('saveFollow',{follow:{id:f.id,[d.f]:f[d.f]}}))}
+ if(d.fl){const f=S.follows.find(x=>x.id===d.fl);f[d.f]=t.value;edit('f',f,[d.f])}
  if(d.ff){F[d.ff]=t.value;const c=$('#c-'+d.ff);if(c)c.textContent=`${t.value.length}/${t.maxLength}`;const p=$('#pv');if(p)p.innerHTML=pvHTML()}
  if($('.lv')){if(d.fl)paintMain();paintRail();cast()}});
 $('#view').addEventListener('change',e=>{const t=e.target,d=t.dataset;
@@ -1023,20 +1158,23 @@ function sendItem(sure){
  if(!isDir()&&F.type==='พิจารณา'&&!F.req.trim()){toast('เรื่องเพื่อพิจารณาต้องระบุสิ่งที่ขอให้ที่ประชุม');return}
  if(!sure&&!isSec2()&&!INFO(F).length){openM(`<h3>ยังไม่มีรายละเอียด</h3><p style="margin:0">จอกลางระหว่างประชุมจะเห็นแค่ชื่อเรื่อง${F.files.length+F.newFiles.length?'กับไฟล์แนบ':''} ควรพิมพ์ที่มาและความสำคัญอย่างน้อย 1–2 บรรทัด</p><div class="row"><button class="btn pri" data-act="close">กลับไปพิมพ์เพิ่ม</button><button class="btn" data-mact="submitsure">ส่งโดยไม่มีรายละเอียด</button></div>`);return}
  const btn=$('#sfb'),label=btn.textContent;busy(btn,async()=>{try{const n=F.newFiles.length;
-  for(const f of F.newFiles.slice()){btn.textContent=`กำลังอัปโหลดไฟล์ ${n-F.newFiles.length+1}/${n}…`;const j=await api('uploadFile',{meetingId:F.meetingId,unit,name:f.name,mime:f.type,data:await b64(f)});F.files.push(j.file);F.newFiles.splice(F.newFiles.indexOf(f),1)}
+  for(const f of F.newFiles.slice()){btn.textContent=`กำลังอัปโหลดไฟล์ ${n-F.newFiles.length+1}/${n}…`;const j=await api('uploadFile',{meetingId:F.meetingId,itemId:F.id,unit,name:f.name,mime:f.type,data:await b64(f)});F.files.push(j.file);F.newFiles.splice(F.newFiles.indexOf(f),1)}
   const files=[...F.files];
   btn.textContent='กำลังส่ง…';
   const item={id:F.id||F.nid,meetingId:F.meetingId,unit,by:F.by,type:F.type,min:+F.min,title:F.title.trim(),bg:F.bg,prob:F.prob,sol:F.sol,req:F.type==='พิจารณา'?F.req:'',bud:F.bud,files};
   if(isSec2())Object.assign(item,{st:'agenda',sec:2,type:'ทราบ',req:'',...(F.meetingId===S.m?.id?{ord:nextOrd(2,F.id)}:{})});
   else if(canSec()||(isAdmin()&&S.role==='unit'))Object.assign(item,{st:'inbox',sec:item.type==='ทราบ'?4:5,ord:99});
   if(isDir()){const old=itById(F.id);Object.assign(item,{st:'agenda',sec:+F.sec,type:F.sec==='5'?'พิจารณา':'ทราบ',ord:old&&+old.sec===+F.sec?old.ord:nextOrd(+F.sec,F.id)})}
-  const j=await api('saveItem',{item});upItem(Object.assign(j.item,{mtg:mLabelById(j.item.meetingId)}));if(isDir()||isSec2())fixOrd(j.item);const s2=isSec2();F=blankF();toast(s2?'เพิ่มเข้าระเบียบวาระที่ 2 แล้ว':isDir()?'เพิ่มเข้าวาระแล้ว (แจ้งผู้ช่วยเลขาทางอีเมล)':'ส่งเรื่องแล้ว เลขาจะตรวจและแจ้งผลทางอีเมล');render()}
+  let j;try{j=await api('saveItem',{item,...(!gas110()?{}:F.id?{rev:+F.rev||0}:{base:F.sent||{}})})}
+   catch(e){if(e.net&&!F.id){F.sent=F.sent||{};Object.entries(item).forEach(([f,x])=>{F.sent[f]=[...(F.sent[f]||[]),clone(x)]})}
+    if(!e.conflict)throw e;F.rev=e.rev;F.id=item.id;const c=e.conflict;formClash($('#sf'),c,LAB).then(()=>{Object.entries(c).forEach(([f,x])=>{if(f in F)F[f]=f==='files'?clone(x||[]):f==='min'?String(x||10):x??''});render()});btn.textContent=label;toast('ยังไม่ได้บันทึก มีคนแก้เรื่องนี้จากอีกเครื่อง');return}
+   upItem(Object.assign(j.item,{mtg:mLabelById(j.item.meetingId)}));if(isDir()||isSec2())fixOrd(j.item);const s2=isSec2();F=blankF();toast(s2?'เพิ่มเข้าระเบียบวาระที่ 2 แล้ว':isDir()?'เพิ่มเข้าวาระแล้ว (แจ้งผู้ช่วยเลขาทางอีเมล)':'ส่งเรื่องแล้ว เลขาจะตรวจและแจ้งผลทางอีเมล');render()}
   catch(err){btn.textContent=label;$('#fchips').innerHTML=fileChips([...F.files,...F.newFiles.map(f=>({name:f.name}))],true);throw err}})}
 
 /* ================= demo backend ================= */
 const D={users:[
   {email:'demo.admin@example.com',name:'ผู้ดูแลระบบ',role:'admin',unit:'ผู้บริหาร',active:'Y',hasPin:true},
-  {email:'demo.director@example.com',name:'ผู้อำนวยการโรงพยาบาลร้องกวาง',role:'dir',unit:'ผู้บริหาร',active:'Y',hasPin:true},
+  {email:'demo.director@example.com',name:'ผู้อำนวยการโรงพยาบาลร้องกวาง',role:'dir',roles:['dir'],unit:'ผู้บริหาร',active:'Y',hasPin:true},
   {email:'demo.sec@example.com',name:'นางสาวพิมพ์ชนก ศรีสุข',role:'sec',unit:'งานบริหารทั่วไป',active:'Y',hasPin:true},
   {email:'demo.ipd@example.com',name:'นางวิไล ทองดี',role:'unit',unit:'งานผู้ป่วยใน, งานป้องกันการติดเชื้อ (IC)',active:'Y',hasPin:true},
   {email:'demo.pharm@example.com',name:'ภก.ธนา มั่นคง',role:'unit',unit:'กลุ่มงานเภสัชกรรม',active:'Y',hasPin:false}],
@@ -1070,8 +1208,9 @@ function demoH(a,d){const mt=id=>D.meetings.find(x=>x.id===id);
  case 'load':{const brief=m=>({id:m.id,committee:m.committee,no:m.no,date:m.date,deadline:m.deadline,review:m.review,sent:m.sent});const ms=D.meetings.slice().sort((x,y)=>y.date.localeCompare(x.date));
   if(d.asRole==='unit'){const un=myUnit(),us=myUnits();return{units:D.units,committees:D.committees,meetings:ms.filter(m=>m.review!=='approved'&&m.deadline>=TODAY).map(brief),items:D.items.filter(i=>us.includes(i.unit)).map(i=>({...i,mtg:mLabel(mt(i.meetingId))})),follows:D.follows.filter(f=>us.includes(f.owner))}}
   const m=mt(d.meetingId)||ms.filter(x=>x.date>=TODAY).pop()||ms[0];
-  return{units:D.units,committees:D.committees,meetings:ms.map(brief),meeting:m,items:D.items.filter(i=>i.meetingId===m.id),follows:D.follows.filter(f=>f.committee===m.committee),comments:D.comments.filter(c=>c.meetingId===m.id),users:D.users,rootUrl:''}}
- case 'saveMeeting':{let m=mt(d.meeting.id);if(!m){const c=D.committees.find(x=>x.name===d.meeting.committee)||{members:[]};m=Object.assign({id:nid(),review:'draft',sent:'',end:'',folderUrl:'',members:c.members.map(x=>({...x,st:'มา',why:''}))},d.meeting);D.meetings.push(m)}else Object.assign(m,d.meeting);return{meeting:m}}
+  return{units:D.units,committees:D.committees,meetings:ms.map(brief),meeting:m,items:D.items.filter(i=>i.meetingId===m.id),follows:D.follows.filter(f=>f.committee===m.committee),comments:D.comments.filter(c=>c.meetingId===m.id),users:D.users,rootUrl:'',...(isAdmin()?{overview:D.items.map(i=>({id:i.id,meetingId:i.meetingId,sec:i.sec,title:i.title,unit:i.unit,st:i.st,noRes:i.st==='agenda'&&!i.res,files:(i.files||[]).length}))}:{})}}
+ case 'saveMeeting':{let m=mt(d.meeting.id);if(!m){const c=D.committees.find(x=>x.name===d.meeting.committee)||{members:[]};m=Object.assign({id:nid(),review:'draft',sent:'',end:'',folderUrl:'',members:c.members.map(x=>({...x,st:'มา',why:''}))},d.meeting);D.meetings.push(m)}else{const {fnotes:fx,...r}=d.meeting;Object.assign(m,r);if(fx){const n=fnotes(m);Object.entries(fx).forEach(([k,v])=>n[k]={...n[k],...v})}}return{meeting:m}}
+ case 'reorderItems':d.ids.forEach((x,n)=>D.items.find(i=>i.id===x).ord=n+1);return{};
  case 'sendAgenda':mt(d.meetingId).sent='Y';return{folderUrl:'https://drive.google.com/drive/folders/(ลิงก์จริงจะแสดงเมื่อเชื่อมระบบ)'};
  case 'saveItem':{let i=D.items.find(x=>x.id===d.item.id);if(!i){i=Object.assign(newItem({}),d.item,{id:d.item.id||nid()});if(S.role==='unit'){i.st='inbox';i.unit=inMine(d.item.unit)?d.item.unit:myUnit()}i.submittedBy=S.user.email;i.submittedAt=TODAY;D.items.push(i)}else{Object.assign(i,d.item);if(S.role==='unit'){i.st='inbox';i.note=''}}return{item:i}}
  case 'uploadFile':return{file:{id:nid(),name:d.name,url:''}};
@@ -1083,10 +1222,10 @@ function demoH(a,d){const mt=id=>D.meetings.find(x=>x.id===id);
  case 'submitReview':mt(d.meetingId).review='pending';return{};
  case 'decideReview':{const m=mt(d.meetingId);if(d.decision==='approve')m.snap=d.snapshot;if(d.text)D.comments.push({id:nid(),meetingId:m.id,item:d.item,text:d.text,by:S.user.name,at:TODAY});
   if(d.decision==='approve'){D.items.filter(i=>i.meetingId===m.id&&i.st==='agenda').forEach(i=>(i.acts||[]).forEach(ac=>{if(ac.task&&!ac.pushed){ac.pushed=1;D.follows.push({id:nid(),committee:m.committee,from:m.no,meetingId:m.id,itemId:i.id,topic:i.title,task:ac.task,owner:ac.owner||'-',due:ac.due||'',status:'กำลังดำเนินการ',upd:'',updatedAt:TODAY})}}));m.review='approved';m.approvedAt=TODAY;m.approvedBy=S.user.name}else m.review='returned';return{}}
- case 'saveUser':{const u=D.users.find(x=>x.email===d.user.email);if(u)Object.assign(u,d.user);else D.users.push({...d.user,hasPin:false});return{users:D.users}}
+ case 'saveUser':{const u=D.users.find(x=>x.email===d.user.email);const du={...d.user,roles:[d.user.role]};if(u)Object.assign(u,du);else D.users.push({...du,hasPin:false});return{users:D.users}}
  case 'resetPin':return{};
  case 'saveUnits':D.units=d.units;return{units:D.units};
- case 'reopenMeeting':{const m=mt(d.meetingId);m.review=S.role==='dir'?'pending':'draft';m.approvedAt='';m.approvedBy='';return{}}
+ case 'reopenMeeting':{const m=mt(d.meetingId);m.review='pending';m.approvedAt='';m.approvedBy='';return{}}
  case 'saveCommittee':{const c=D.committees.find(x=>x.name===d.committee.name);if(c)Object.assign(c,d.committee);else D.committees.push(d.committee);return{committees:D.committees}}
  }return{}}
 
@@ -1094,7 +1233,7 @@ function demoH(a,d){const mt=id=>D.meetings.find(x=>x.id===id);
 if(SCREEN)bootScreen();
 else if(DEMO){$('#demoBar').hidden=false;$('#demoAcc').hidden=false;$('#demoHint').hidden=false}
 else{let s=null;try{s=JSON.parse(localStorage.getItem('rkmeet')||'null')}catch(e){}
- if(s&&s.exp>Date.now()){Object.assign(S,{token:s.token,exp:s.exp,user:s.user,role:s.user.role});enter();load()}}
+ if(s&&s.exp>Date.now()){Object.assign(S,{token:s.token,exp:s.exp,user:s.user});LU=s.user.email;S.role=homeRole();enter();load()}}
 }
 </script>
 </body>
